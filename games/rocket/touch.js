@@ -290,8 +290,6 @@
     var r = mk('button', 'main', 'ПРОДОЛЖИТЬ', panel);
     var n = mk('button', '', 'ЗАНОВО', panel);
     var m = mk('button', '', 'В МЕНЮ ИГРЫ', panel);
-    var a = mk('a', '', '← МЕНЮ АРКАД', panel);
-    a.href = 'index.html';
     r.addEventListener('click', resumeGame);
     n.addEventListener('click', restartGame);
     m.addEventListener('click', toMenu);

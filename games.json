@@ -28,7 +28,7 @@
  {
   "id": "rocket",
   "name": "Ракетный бой",
-  "version": 2,
+  "version": 3,
   "dir": "games/rocket/",
   "entry": "index.html",
   "files": [
