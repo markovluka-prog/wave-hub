@@ -15,7 +15,10 @@ h1{margin:0;font-size:28px}
 .card small{opacity:.7}
 button{background:#5CC8FF;color:#050A18;border:0;border-radius:999px;padding:12px 28px;font-size:16px;font-weight:700;cursor:pointer;transition:transform .15s}
 button:active{transform:scale(1.18)}
-#acc{opacity:.6;cursor:default}
+dialog{background:#12378F;color:#fff;border:0;border-radius:20px;padding:24px;width:min(340px,90vw)}
+dialog::backdrop{background:rgba(0,0,0,.6)}
+dialog input{display:block;width:100%;margin:8px 0;padding:12px;border-radius:12px;border:0;font-size:16px}
+dialog .row{display:flex;gap:8px;margin-top:10px}#msg{min-height:1.2em;font-size:14px;opacity:.85}
 #bubbles{position:fixed;inset:0;z-index:1;pointer-events:none}
 .b{position:absolute;bottom:-80px;border-radius:50%;background:radial-gradient(circle at 30% 30%,rgba(255,255,255,.7),rgba(92,200,255,.18) 40%,rgba(92,200,255,.08));border:1px solid rgba(92,200,255,.3);animation:up linear infinite;will-change:transform}
 @keyframes up{to{transform:translateY(-120vh)}}
@@ -26,9 +29,13 @@ body.playing #player{display:block}
 #exit{position:absolute;top:calc(env(safe-area-inset-top) + 10px);left:10px;z-index:6;padding:8px 16px;opacity:.8}
 </style></head><body>
 <div id="bubbles"></div>
-<header><h1>Мой хаб</h1><button id="acc" title="Скоро">Аккаунт</button></header>
+<header><h1>Мой хаб</h1><button id="acc">Аккаунт</button></header>
 <div id="grid"></div>
+<dialog id="dlg"><h2 style="margin-top:0" id="dt">Аккаунт</h2><p id="who"></p>
+<form id="af"><input id="em" type="email" placeholder="Email" autocomplete="email"><input id="pw" type="password" placeholder="Пароль (от 6 символов)" autocomplete="current-password"></form>
+<div id="msg"></div><div class="row"><button id="in">Войти</button><button id="up">Регистрация</button><button id="out">Выйти</button><button id="cl">×</button></div></dialog>
 <div id="player"><button id="exit">← Хаб</button><iframe id="frame" allow="fullscreen"></iframe></div>
+<script src="config.js"></script><script src="supabase.js"></script>
 <script>
 // bubbles
 const bb=document.getElementById('bubbles');
@@ -66,8 +73,46 @@ function render(){
    catch{b.textContent='Нет сети'}};
   grid.appendChild(c)}
  if(!list.length)grid.textContent='Игр пока нет'}
-function play(g){frame.src=g.dir+g.entry;document.body.classList.add('playing')}
-exit.onclick=()=>{frame.src='about:blank';document.body.classList.remove('playing')};
+// ---------- Аккаунт и сейвы ----------
+const cfg=window.HUB_CONFIG||{};
+const sb=cfg.url&&cfg.anonKey&&window.supabase?supabase.createClient(cfg.url,cfg.anonKey):null;
+let user=null;
+const mine=k=>k==='list'||k==='vers'||k.startsWith('hubsave:')||k.startsWith('sb-');
+const snap=()=>{const o={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(!mine(k))o[k]=localStorage.getItem(k)}return o};
+const getLocal=id=>JSON.parse(localStorage['hubsave:'+id]||'null');
+const setLocal=(id,v)=>localStorage['hubsave:'+id]=JSON.stringify(v);
+async function push(id){const l=getLocal(id);if(!sb||!user||!l)return;
+ try{await sb.from('saves').upsert({user_id:user.id,game_id:id,data:l.data,updated_at:l.t})}catch{}}
+async function pull(id){ // новее побеждает
+ if(!sb||!user)return;
+ try{const{data:r}=await sb.from('saves').select('data,updated_at').eq('game_id',id).maybeSingle();
+  const l=getLocal(id);
+  if(r&&(!l||new Date(r.updated_at)>new Date(l.t))){
+   for(const[k,v]of Object.entries(r.data))localStorage.setItem(k,v);
+   setLocal(id,{t:r.updated_at,data:r.data})}
+  else if(l&&(!r||new Date(l.t)>new Date(r.updated_at)))await push(id)}catch{}}
+let cur=null,before=null;
+async function play(g){await pull(g.id);cur=g;before=snap();frame.src=g.dir+g.entry;document.body.classList.add('playing')}
+async function leave(){
+ if(cur){const now=snap(),ch={};for(const k in now)if(before[k]!==now[k])ch[k]=now[k];
+  if(Object.keys(ch).length){const l=getLocal(cur.id);setLocal(cur.id,{t:new Date().toISOString(),data:{...(l?l.data:{}),...ch}});push(cur.id)}
+  cur=null}
+ frame.src='about:blank';document.body.classList.remove('playing')}
+function ui(){who.textContent=user?'Вы вошли: '+user.email:(sb?'Вы не вошли':'Supabase не настроен (config.js)');
+ af.style.display=user||!sb?'none':'';in_.style.display=up.style.display=user||!sb?'none':'';out.style.display=user?'':'none';
+ acc.textContent=user?'Аккаунт ✓':'Аккаунт'}
+const in_=document.getElementById('in');
+acc.onclick=()=>{msg.textContent='';ui();dlg.showModal()};cl.onclick=()=>dlg.close();
+async function auth(kind){msg.textContent='…';
+ const r=kind==='in'?await sb.auth.signInWithPassword({email:em.value,password:pw.value}):await sb.auth.signUp({email:em.value,password:pw.value});
+ if(r.error)msg.textContent=r.error.message;
+ else if(!r.data.session)msg.textContent='Проверьте почту и подтвердите email';
+ else{dlg.close()}}
+in_.onclick=()=>auth('in');up.onclick=()=>auth('up');
+out.onclick=async()=>{await sb.auth.signOut();dlg.close()};
+if(sb)sb.auth.onAuthStateChange((_,s)=>{user=s?s.user:null;ui();if(user)list.forEach(g=>local[g.id]&&pull(g.id))});
+ui();
+exit.onclick=leave;
 load();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 </script></body></html>
