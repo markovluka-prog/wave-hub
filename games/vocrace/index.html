@@ -1,0 +1,4070 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8" />
+<!-- Content-Security-Policy: сеть разрешена только к себе и Supabase Realtime.
+     Любые сторонние подключения/утечки заблокированы. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' https://cxhpcmgtvuhxhqhjryth.supabase.co wss://cxhpcmgtvuhxhqhjryth.supabase.co; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'" />
+<meta name="referrer" content="no-referrer" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<title>Vocabulary Race</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  width: 100%; height: 100%;
+  overflow: hidden;
+  background: #1a1a2e;
+  color: #fff;
+  font-family: -apple-system, 'Helvetica Neue', sans-serif;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* ── KEYFRAMES ────────────────────────────── */
+@keyframes fadeIn    { from { opacity:0; transform:scale(0.97); } to { opacity:1; transform:scale(1); } }
+@keyframes fadeOut   { from { opacity:1; transform:scale(1);    } to { opacity:0; transform:scale(0.97); } }
+@keyframes bounce    { 0%{transform:translate(-50%,-50%) rotate(var(--ta,0deg)) scale(1)} 30%{transform:translate(-50%,-80%) rotate(var(--ta,0deg)) scale(1.3)} 60%{transform:translate(-50%,-40%) rotate(var(--ta,0deg)) scale(0.9)} 100%{transform:translate(-50%,-50%) rotate(var(--ta,0deg)) scale(1)} }
+@keyframes shake     { 0%,100%{transform:translateX(0)} 20%{transform:translateX(-8px)} 40%{transform:translateX(8px)} 60%{transform:translateX(-5px)} 80%{transform:translateX(5px)} }
+@keyframes wordFlash { 0%{background:#2d6a2d;box-shadow:0 0 20px #4caf5080} 100%{background:#252540;box-shadow:none} }
+@keyframes slideUp   { from{opacity:0;transform:translateY(40px) scale(0.9)} to{opacity:1;transform:translateY(0) scale(1)} }
+@keyframes cardFlip  { 0%{opacity:0;transform:rotateY(-90deg) scale(0.8)} 60%{transform:rotateY(10deg) scale(1.05)} 100%{opacity:1;transform:rotateY(0) scale(1)} }
+@keyframes pulse     { 0%,100%{transform:scale(1)} 50%{transform:scale(1.15)} }
+@keyframes timerPanic{ 0%,100%{transform:scale(1);color:#ff6b6b} 50%{transform:scale(1.2);color:#ff0000} }
+@keyframes confettiFall { 0%{opacity:1;transform:translateY(0) rotate(0deg)} 100%{opacity:0;transform:translateY(100vh) rotate(720deg)} }
+@keyframes scorePopup{ 0%{opacity:1;transform:translateY(0) scale(1)} 100%{opacity:0;transform:translateY(-50px) scale(1.3)} }
+@keyframes glowPulse { 0%,100%{box-shadow:0 0 8px currentColor} 50%{box-shadow:0 0 24px currentColor, 0 0 40px currentColor} }
+@keyframes tokenHop  { 0%{transform:translate(-50%,-50%) rotate(var(--ta,0deg)) scale(1)} 35%{transform:translate(-50%,-70%) rotate(var(--ta,0deg)) scale(1.25)} 70%{transform:translate(-50%,-45%) rotate(var(--ta,0deg)) scale(0.95)} 100%{transform:translate(-50%,-50%) rotate(var(--ta,0deg)) scale(1)} }
+@keyframes judgeEnter{ 0%{opacity:0;transform:translateY(20px)} 100%{opacity:1;transform:translateY(0)} }
+@keyframes racerZoom { 0%{transform:translateX(-100vw) scale(0.5)} 60%{transform:translateX(10px) scale(1.1)} 100%{transform:translateX(0) scale(1)} }
+@keyframes toastIn   { 0%{opacity:0;transform:translateX(-50%) translateY(20px) scale(0.8)} 70%{transform:translateX(-50%) translateY(-4px) scale(1.04)} 100%{opacity:1;transform:translateX(-50%) translateY(0) scale(1)} }
+@keyframes toastOut  { from{opacity:1;transform:translateX(-50%) translateY(0)} to{opacity:0;transform:translateX(-50%) translateY(20px)} }
+@keyframes winPop    { 0%{transform:scale(0) rotate(-20deg)} 60%{transform:scale(1.15) rotate(5deg)} 100%{transform:scale(1) rotate(0)} }
+/* Используем независимое свойство scale (не transform), чтобы пружинка приземления
+   НЕ перезаписывала rotateX/rotateY куба. Старт со scale:1 — без резкого рывка в начале. */
+@keyframes diceLand  { 0%{scale:1} 35%{scale:1.1} 70%{scale:0.96} 100%{scale:1} }
+
+/* ── ЭКРАНЫ ───────────────────────────────── */
+.screen {
+  display: none; width: 100%; height: 100%;
+  position: absolute; top: 0; left: 0;
+}
+.screen.active {
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  animation: fadeIn 0.25s ease;
+}
+.screen.leaving { animation: fadeOut 0.2s ease forwards; }
+
+/* ── ЗАГРУЗКА ─────────────────────────────── */
+#screen-logo { background: #1a1a2e; gap: 20px; }
+#screen-logo img.logo { max-width: 260px; max-height: 160px; object-fit: contain; animation: fadeIn 0.6s ease; }
+#screen-logo p { font-size: 16px; color: #aaa; }
+#loading-bar-wrap { width: 220px; height: 6px; background: #333; border-radius: 3px; overflow: hidden; }
+#loading-bar { height: 100%; width: 0%; background: linear-gradient(90deg,#f0c040,#ffaa00); border-radius: 3px; transition: width 0.4s ease; box-shadow: 0 0 8px #f0c04080; }
+
+/* ── ВЫБОР ИГРОКОВ ────────────────────────── */
+#screen-players { background: #1a1a2e; gap: 24px; }
+#screen-players h2 { font-size: 28px; font-weight: 700; color: #f0c040; }
+#screen-players p  { font-size: 16px; color: #aaa; }
+.player-count-btns { display: flex; gap: 16px; }
+.player-count-btns button {
+  width: 72px; height: 72px;
+  border-radius: 16px; border: 2px solid #444;
+  background: #252540; color: #fff;
+  font-size: 28px; font-weight: 700;
+  cursor: pointer; transition: all 0.15s;
+}
+.player-count-btns button:active { transform: scale(0.88); background: #f0c040; color: #1a1a2e; }
+
+/* ── ГЛАВНОЕ ПОЛЕ ─────────────────────────── */
+#screen-game { background: #1a1a2e; flex-direction: column; padding: 0; }
+
+#game-header {
+  width: 100%;
+  /* Опускаем панель ниже чёлки/статус-бара (status-bar style = black-translucent).
+     max(): даже если env(safe-area-inset-top) вернёт 0 (бывает в WKWebView),
+     гарантируем минимум 52px — часы/Dynamic Island не перекроют рамку. */
+  padding: max(env(safe-area-inset-top, 0px) + 8px, 52px) calc(env(safe-area-inset-right, 0px) + 14px) 8px calc(env(safe-area-inset-left, 0px) + 14px);
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  background: #12122a; flex-shrink: 0;
+}
+/* Игроки сверху — в сетку по 2 в столбик (компактнее, до 4 игроков). */
+/* flex:1 1 auto + min-width:0 — скорборд УСТУПАЕТ место плашке статуса соперника
+   (имена в чипах обрезаются), иначе на узких экранах плашку выдавливало за край. */
+#scoreboard { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 8px; flex: 0 1 auto; min-width: 0; max-width: 320px; }
+.score-chip {
+  display: flex; align-items: center; gap: 4px;
+  padding: 3px 9px; border-radius: 20px;
+  font-size: 12.5px; font-weight: 600;
+  border: 2px solid transparent;
+  transition: all 0.3s;
+  min-width: 0;
+}
+.score-chip.active-turn {
+  border-color: #f0c040;
+  animation: glowPulse 2s ease-in-out infinite;
+  color: #f0c040;
+}
+.score-chip .dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+/* Многоточием обрезаем только имя — счёт и карты всегда целиком, а обводка
+   активного хода замыкается ровно вокруг чипа. Раньше overflow:hidden на всём
+   чипе резал правый край (особенно в правом столбце) и при двузначном счёте
+   текст налезал на соседний чип. */
+.chip-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.chip-score { flex-shrink: 0; font-variant-numeric: tabular-nums; }
+.chip-cards { font-size: 15px; padding: 1px 5px; border-radius: 8px; background: rgba(255,255,255,0.14); letter-spacing: 1px; flex-shrink: 0; }
+#turn-label { font-size: 13px; color: #f0c040; font-weight: 600; white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* Статус соперника в шапке — та же плашка, что и бейдж на экранах слова/кубика. */
+#opp-status { font-size: 12px; font-weight: 800; white-space: nowrap; letter-spacing: 0.3px; flex-shrink: 0; }
+#opp-status:not(:empty) { padding: 3px 10px; border-radius: 12px; }
+#opp-status.opp-on  { background: #4caf5022; color: #4caf50; }
+#opp-status.opp-off { background: #ff6b6b22; color: #ff6b6b; }
+
+#field-wrap {
+  flex: 1; position: relative;
+  display: flex; align-items: center; justify-content: center;
+  overflow: hidden;
+}
+#field-img { max-width: 100%; max-height: 100%; object-fit: contain; display: block; }
+#cells-layer { position: absolute; pointer-events: none; z-index: 5; }
+.cell-num {
+  position: absolute; transform: translate(-50%, -50%);
+  width: 20px; height: 20px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-family: 'Arial Rounded MT Bold', 'Nunito', system-ui, sans-serif;
+  font-size: 11px; font-weight: 900; line-height: 1;
+  color: #fff; -webkit-text-stroke: 0.4px rgba(0,0,0,0.35);
+  background: radial-gradient(circle at 32% 28%, #5b6680, #2b3247 70%, #1a2030);
+  border: 1.5px solid rgba(255,255,255,0.85);
+  box-shadow: 0 2px 4px rgba(0,0,0,0.45), inset 0 1px 1px rgba(255,255,255,0.4);
+  text-shadow: 0 1px 1px rgba(0,0,0,0.5);
+}
+.cell-num.start  { background: radial-gradient(circle at 32% 28%, #59e07a, #1f9a3e 70%, #136b2a); border-color: #d4ffdf; }
+.cell-num.finish { background: radial-gradient(circle at 32% 28%, #ffe27a, #f0b021 70%, #c8860b); border-color: #fff4cf; color: #3a2a00; -webkit-text-stroke: 0; }
+.cell-num.pit    { background: radial-gradient(circle at 32% 28%, #57c8e8, #1f93c4 70%, #136a8a); border-color: #d4f4ff; }
+.cell-num.fwd    { background: radial-gradient(circle at 32% 28%, #6be08a, #1f9a4a 70%, #136b2e); border-color: #d4ffe0; }
+.cell-num.back   { background: radial-gradient(circle at 32% 28%, #ff8a7a, #d6402f 70%, #8a1e14); border-color: #ffd8d0; }
+#tokens-layer { position: absolute; pointer-events: none; z-index: 10; }
+
+/* ── ГЛАВНОЕ МЕНЮ ────────────────────────── */
+@keyframes menuStripe  { from{background-position:0 0} to{background-position:80px 0} }
+/* 🏎️ по умолчанию смотрит влево: едущая ВПРАВО машинка зеркалится (scaleX(-1)), едущая ВЛЕВО — нет. */
+@keyframes menuCarL    { from{transform:translateX(-140px) scaleX(-1)} to{transform:translateX(110vw) scaleX(-1)} }
+@keyframes menuCarR    { from{transform:translateX(110vw)} to{transform:translateX(-140px)} }
+@keyframes titlePop    { 0%{opacity:0;transform:scale(0.7) translateY(20px)} 70%{transform:scale(1.06) translateY(-4px)} 100%{opacity:1;transform:scale(1) translateY(0)} }
+@keyframes btnGlow     { 0%,100%{box-shadow:0 6px 24px #f0c04060} 50%{box-shadow:0 8px 48px #f0c040bb} }
+
+#screen-menu {
+  position: relative; overflow: hidden;
+  flex-direction: column;
+  align-items: center; justify-content: center; gap: 0;
+  background: linear-gradient(170deg, #0e1a40 0%, #0a0a1a 55%, #1a0800 100%);
+}
+
+#screen-menu::before {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: repeating-linear-gradient(90deg,
+    transparent 0px, transparent 38px,
+    #ffffff07 38px, #ffffff07 40px);
+  animation: menuStripe 2s linear infinite;
+}
+
+.menu-flag-top {
+  position: absolute; left: 0; right: 0; height: 22px; z-index: 2;
+  background: repeating-linear-gradient(90deg,
+    #fff 0px,#fff 22px,#111 22px,#111 44px);
+  opacity: 0.22;
+  top: env(safe-area-inset-top, 0px);
+}
+
+.menu-car {
+  position: absolute; left: 0; font-size: 40px; bottom: 30px;
+  pointer-events: none; filter: drop-shadow(0 4px 10px #000a);
+}
+.menu-car.left  { animation: menuCarL 5s linear infinite; }
+.menu-car.right { animation: menuCarR 7s linear infinite 0.8s; bottom: 78px; }
+
+/* Название игры — текстом (не зависит от логотипа) */
+.menu-title {
+  z-index: 1; text-align: center; margin-bottom: 6px;
+  animation: titlePop 0.7s cubic-bezier(.34,1.56,.64,1) both;
+}
+.menu-title-main {
+  display: block;
+  font-size: clamp(36px, 9vw, 64px);
+  font-weight: 900; letter-spacing: -0.01em;
+  background: linear-gradient(135deg, #ffe566 10%, #ff9900 60%, #ff4400 100%);
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 4px 24px #f0c04060);
+  line-height: 1.05;
+}
+.menu-title-sub {
+  display: block;
+  font-size: clamp(13px, 3vw, 18px);
+  letter-spacing: 0.25em; color: #7a9acc;
+  text-transform: uppercase; font-weight: 600;
+  margin-top: 4px;
+}
+
+.menu-play-btn {
+  margin-top: 40px;
+  padding: 20px 72px; font-size: 22px; font-weight: 900; letter-spacing: 0.05em;
+  background: linear-gradient(135deg, #f5d050 0%, #f09000 100%);
+  color: #1a0800; border: none; border-radius: 100px;
+  animation: btnGlow 2s ease-in-out infinite;
+  cursor: pointer; position: relative; z-index: 1;
+  transition: transform 0.12s;
+}
+.menu-play-btn:active { transform: scale(0.91); }
+
+/* Кнопка звука */
+.sound-toggle {
+  position: absolute; top: max(env(safe-area-inset-top, 0px) + 8px, 52px); right: calc(env(safe-area-inset-right, 0px) + 14px); z-index: 5;
+  width: 44px; height: 44px; border-radius: 50%;
+  background: #ffffff14; border: none; color: #fff;
+  font-size: 20px; cursor: pointer; transition: transform 0.12s, background 0.15s;
+  display: flex; align-items: center; justify-content: center;
+}
+.sound-toggle:active { transform: scale(0.88); background: #ffffff28; }
+
+/* Кнопка языка */
+.lang-toggle {
+  position: absolute; top: max(env(safe-area-inset-top, 0px) + 8px, 52px); left: calc(env(safe-area-inset-left, 0px) + 14px); z-index: 5;
+  height: 44px; min-width: 44px; padding: 0 14px; border-radius: 22px;
+  background: #ffffff14; border: none; color: #fff;
+  font-size: 15px; font-weight: 800; cursor: pointer;
+  transition: transform 0.12s, background 0.15s;
+}
+.lang-toggle:active { transform: scale(0.9); background: #ffffff28; }
+
+/* Вторая кнопка меню (онлайн) */
+.menu-online-btn {
+  margin-top: 16px;
+  padding: 14px 48px; font-size: 17px; font-weight: 800; letter-spacing: 0.03em;
+  background: #ffffff12; color: #cfe0ff; border: 2px solid #4a9eff66;
+  border-radius: 100px; cursor: pointer; position: relative; z-index: 1;
+  transition: transform 0.12s, background 0.15s;
+}
+.menu-online-btn:active { transform: scale(0.93); background: #4a9eff22; }
+
+.menu-about-btn {
+  margin-top: 12px;
+  padding: 8px 22px; font-size: 14px; font-weight: 700;
+  background: transparent; color: #9aa3c0; border: none;
+  cursor: pointer; position: relative; z-index: 1;
+  transition: color 0.15s;
+}
+.menu-about-btn:active { color: #fff; }
+
+/* ── ОБ ИГРЕ ──────────────────────────────── */
+#screen-about {
+  background: #1a1a2e; justify-content: flex-start;
+  padding: max(env(safe-area-inset-top, 0px) + 62px, 86px) 18px calc(env(safe-area-inset-bottom, 0px) + 24px);
+  overflow-y: auto;
+}
+.about-box {
+  width: 100%; max-width: 520px; margin: 0 auto;
+  display: flex; flex-direction: column; gap: 16px;
+}
+.about-box h2 { font-size: 26px; font-weight: 800; color: #f0c040; text-align: center; }
+.about-author { font-size: 18px; text-align: center; color: #fff; }
+.about-author b { color: #f0c040; }
+.about-sec {
+  background: #12122a; border: 1px solid #2a2a45; border-radius: 14px;
+  padding: 14px 16px;
+}
+.about-sec h3 { font-size: 16px; font-weight: 800; color: #7fb0ff; margin-bottom: 8px; }
+.about-sec p  { font-size: 14px; color: #c5cad8; line-height: 1.5; margin-bottom: 6px; }
+.about-sec b  { color: #fff; }
+.about-sec a  { color: #f0c040; word-break: break-all; }
+.about-lic { font-size: 12.5px; color: #888; }
+
+.menu-cont-btn {
+  margin-bottom: 4px;
+  padding: 16px 56px; font-size: 19px; font-weight: 900; letter-spacing: 0.03em;
+  background: linear-gradient(135deg,#4caf50,#2e7d32); color: #fff;
+  border: none; border-radius: 100px; cursor: pointer; position: relative; z-index: 1;
+  box-shadow: 0 6px 24px #4caf5055; transition: transform 0.12s;
+}
+.menu-cont-btn:active { transform: scale(0.93); }
+
+.btn-start.quick { background: linear-gradient(135deg,#cc44ff,#7a1fb0); box-shadow: 0 4px 20px #cc44ff40; }
+
+/* ── ОНЛАЙН ───────────────────────────────── */
+#screen-online { background: #1a1a2e; gap: 18px; position: relative; padding: calc(env(safe-area-inset-top, 0px) + 56px) 16px calc(env(safe-area-inset-bottom, 0px) + 24px); }
+#screen-online h2 { font-size: 22px; color: #4a9eff; }
+.online-box { display: flex; flex-direction: column; align-items: center; gap: 14px; width: 100%; max-width: 320px; }
+.online-or { color: #666; font-size: 13px; }
+#online-code-input {
+  width: 100%; text-align: center; text-transform: uppercase;
+  font-size: 30px; font-weight: 900; letter-spacing: 10px;
+  padding: 12px; border-radius: 16px; border: 2px solid #4a9eff55;
+  background: #12122a; color: #fff; outline: none;
+}
+#online-nick-input {
+  width: 100%; text-align: center;
+  font-size: 18px; font-weight: 700;
+  padding: 12px; border-radius: 16px; border: 2px solid #4a9eff55;
+  background: #12122a; color: #fff; outline: none;
+}
+#online-nick-input::placeholder { color: #5a6a88; font-weight: 600; }
+.btn-start.join { background: linear-gradient(135deg,#4a9eff,#2a6ad0); box-shadow: 0 4px 20px #4a9eff40; }
+.online-code-display { font-size: 14px; color: #aaa; }
+#online-room-code {
+  font-size: 56px; font-weight: 900; letter-spacing: 8px;
+  color: #f0c040; text-shadow: 0 0 24px #f0c04060;
+}
+#online-status { font-size: 15px; color: #9fb4d8; min-height: 20px; text-align: center; }
+.online-turn-banner { font-size: 15px; font-weight: 800; color: #4a9eff; }
+#overlay-disconnect {
+  display: none; position: fixed; inset: 0; z-index: 320;
+  background: #000d; backdrop-filter: blur(8px);
+  flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 24px;
+}
+#overlay-disconnect.show { display: flex; }
+#overlay-disconnect .dc-emoji { font-size: 64px; }
+#overlay-disconnect .dc-text { font-size: 20px; font-weight: 800; text-align: center; }
+#overlay-disconnect .dc-sub { font-size: 14px; color: #aaa; text-align: center; }
+
+/* ── ПАУЗА-МЕНЮ ───────────────────────────── */
+#btn-pause {
+  background: #ffffff14; border: none; color: #fff;
+  width: 36px; height: 36px; border-radius: 10px;
+  font-size: 18px; cursor: pointer; flex-shrink: 0;
+  transition: transform 0.12s, background 0.15s;
+}
+#btn-pause:active { transform: scale(0.88); background: #ffffff28; }
+#overlay-pause {
+  display: none; position: fixed; inset: 0; z-index: 310;
+  background: #000c; backdrop-filter: blur(8px);
+  flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px;
+}
+#overlay-pause.show { display: flex; }
+#overlay-pause h3 { font-size: 22px; font-weight: 900; color: #f0c040; margin-bottom: 6px; }
+.pause-btn {
+  width: 100%; max-width: 280px; padding: 15px;
+  font-size: 16px; font-weight: 800; border: none; border-radius: 16px;
+  cursor: pointer; transition: transform 0.12s;
+}
+.pause-btn:active { transform: scale(0.95); }
+.pause-btn.resume { background: linear-gradient(135deg,#4caf50,#2e7d32); color:#fff; }
+.pause-btn.end    { background: #ffffff15; color: #ffb4b4; border: 1px solid #ff6b6b55; }
+.pause-btn.report { background: #ffffff15; color: #ffcf99; border: 1px solid #ff990055; }
+.pause-btn.exit   { background: #ffffff12; color: #aaa; }
+
+/* ── НАСТРОЙКА ИГРЫ ──────────────────────── */
+#screen-setup {
+  position: relative;
+  flex-direction: column;
+  align-items: center; justify-content: flex-start; gap: 14px;
+  /* Безопасные зоны: чёлка сверху (плюс место под кнопку «Назад»), индикатор снизу.
+     flex-start + скролл — чтобы при высоком списке ничего не обрезалось сверху. */
+  padding: calc(env(safe-area-inset-top, 0px) + 64px) 16px calc(env(safe-area-inset-bottom, 0px) + 24px);
+  overflow-y: auto;
+}
+.btn-back {
+  /* Опускаем кнопку ниже чёлки/статус-бара (как верхнюю панель) */
+  position: absolute; top: calc(env(safe-area-inset-top, 0px) + 14px); left: calc(env(safe-area-inset-left, 0px) + 14px);
+  background: none; border: none; color: #6677aa;
+  font-size: 15px; font-weight: 700; cursor: pointer; padding: 8px 12px;
+  border-radius: 10px; transition: color 0.15s;
+}
+.btn-back:active { color: #fff; }
+#screen-setup h2 { font-size: 20px; color: #f0c040; margin: 0 0 4px; }
+/* ── НАСТРОЙКА ИГРОКОВ (карточки в стиле Монополии) ── */
+.setup-slots { display: flex; flex-direction: column; gap: 12px; width: 100%; max-width: 380px; }
+.setup-slot {
+  display: flex; align-items: center; gap: 12px;
+  background: linear-gradient(160deg, #25254c, #1a1a32);
+  border-radius: 18px; padding: 12px 14px;
+  border: 2px solid var(--pc, #ffffff18);
+  box-shadow: 0 4px 14px #0005, inset 0 1px 0 #ffffff10;
+}
+/* Фишка игрока — его машинка на круге в цвете игрока. Тап = сменить цвет. */
+.setup-token {
+  position: relative;
+  width: 50px; height: 50px; border-radius: 50%; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  background: radial-gradient(circle at 36% 30%, #ffffff44, #00000033), var(--pc, #888);
+  border: 2px solid #ffffffaa;
+  box-shadow: 0 2px 6px #0006;
+  cursor: pointer; transition: transform 0.12s;
+}
+.setup-token:active { transform: scale(0.88); }
+.setup-token img { width: 34px; height: 34px; object-fit: contain; filter: drop-shadow(0 1px 2px #0008); }
+.setup-token-swap {
+  position: absolute; right: -3px; bottom: -3px;
+  width: 19px; height: 19px; border-radius: 50%;
+  background: #12122a; border: 1.5px solid #ffffff55;
+  font-size: 10px; display: flex; align-items: center; justify-content: center;
+}
+.setup-mid { flex: 1; display: flex; flex-direction: column; gap: 7px; min-width: 0; }
+.setup-name-input {
+  width: 100%; box-sizing: border-box;
+  background: #12122a; border: 2px solid var(--pc, #555);
+  border-radius: 10px; padding: 7px 10px;
+  font-weight: 800; font-size: 15px; outline: none;
+}
+.setup-name-input::placeholder { color: #6a6a90; font-weight: 700; }
+.setup-controls { display: flex; gap: 8px; align-items: center; }
+.setup-badge { font-size: 12px; color: #888; font-weight: 700; padding: 5px 11px; background: #ffffff10; border-radius: 8px; }
+.setup-badge.you { color: #f0c040; background: #f0c04018; }
+.setup-remove {
+  margin-left: auto; width: 30px; height: 30px; border-radius: 9px; border: none;
+  background: #ffffff10; color: #ff7a7a; font-size: 14px; font-weight: 800; cursor: pointer;
+  transition: all 0.15s;
+}
+.setup-remove:active { transform: scale(0.86); background: #ff525233; }
+/* Пустой слот — «добавить игрока» */
+.setup-add {
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  border: 2px dashed #ffffff30; background: #ffffff08; color: #aeb6d8;
+  border-radius: 18px; padding: 16px; font-weight: 800; font-size: 15px; cursor: pointer;
+  transition: all 0.15s;
+}
+.setup-add:active { transform: scale(0.98); background: #ffffff12; }
+/* Конфликт цвета — карточка подсвечивается красным. */
+.setup-slot.conflict { border-color: #ff5252; box-shadow: 0 0 0 1px #ff525266, 0 4px 14px #ff525233; }
+#setup-warn { color: #ff7a7a; font-size: 13px; font-weight: 700; text-align: center; max-width: 380px; }
+.bot-toggle {
+  padding: 5px 12px; border-radius: 10px; border: none; font-size: 13px; font-weight: 800;
+  cursor: pointer; transition: all 0.15s;
+  background: #2a2a50; color: #9090c0;
+}
+.bot-toggle.is-bot { background: #1a3a1a; color: #4caf50; }
+.bot-toggle:active { transform: scale(0.9); }
+.diff-toggle {
+  padding: 5px 10px; border-radius: 10px; border: none;
+  font-size: 14px; cursor: pointer; background: #2a2a50; transition: all 0.15s;
+}
+.diff-toggle.hard { background: #3a1a0a; }
+.diff-toggle:active { transform: scale(0.9); }
+.btn-start {
+  width: 100%; max-width: 360px; padding: 16px; font-size: 18px; font-weight: 900;
+  background: linear-gradient(135deg, #4caf50, #2e7d32); color: #fff;
+  border: none; border-radius: 20px; cursor: pointer;
+  box-shadow: 0 4px 20px #4caf5040; transition: all 0.15s; margin-top: 4px;
+}
+.btn-start:active { transform: scale(0.96); }
+.btn-start:disabled { opacity: 0.45; filter: grayscale(0.5); cursor: not-allowed; box-shadow: none; transform: none; }
+
+/* ── БОТ — оверлей "думает" ───────────────── */
+#overlay-bot {
+  display: none; position: fixed; inset: 0;
+  background: #000c; backdrop-filter: blur(10px);
+  flex-direction: column; align-items: center; justify-content: center;
+  gap: 16px; z-index: 300;
+}
+#overlay-bot.show { display: flex; }
+#bot-thinking-label { font-size: 22px; font-weight: 900; }
+#bot-thinking-sub { font-size: 14px; color: #888; }
+.bot-dots { font-size: 28px; animation: pulse 0.9s ease-in-out infinite; }
+
+/* ── ФИШКИ ────────────────────────────────── */
+.token {
+  position: absolute;
+  width: 24px; height: 24px;
+  --ta: 0deg;
+  transform: translate(-50%, -50%) rotate(var(--ta));
+  transition: left 0.38s cubic-bezier(.34,1.56,.64,1),
+              top  0.38s cubic-bezier(.34,1.56,.64,1);
+  z-index: 10;
+  /* Белая обводка + тень — фишки не сливаются друг с другом на одной клетке. */
+  filter: drop-shadow(0 0 1.5px #fff) drop-shadow(0 0 1.5px #fff) drop-shadow(0 3px 6px #000a);
+}
+.token.no-anim { transition: none !important; }
+.token.landing { animation: bounce 0.5s ease; }
+.token.moving  { animation: tokenHop 0.42s ease; }
+
+#game-footer {
+  width: 100%;
+  /* Нижний отступ учитывает домашний индикатор; боковые — чёлку в ландшафте. */
+  padding: 10px calc(env(safe-area-inset-right, 0px) + 16px) calc(env(safe-area-inset-bottom, 0px) + 10px) calc(env(safe-area-inset-left, 0px) + 16px);
+  background: #12122a;
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0; gap: 10px; flex-wrap: wrap;
+}
+#btn-play-turn {
+  padding: 12px 32px; border-radius: 24px; border: none;
+  background: #f0c040; color: #1a1a2e;
+  font-size: 17px; font-weight: 700;
+  cursor: pointer; transition: all 0.15s;
+}
+#btn-play-turn:active { transform: scale(0.93); }
+#btn-play-turn:disabled { background: #444; color: #777; }
+
+/* Карточки в руке — только показ, не кликабельны */
+.hand-card {
+  padding: 7px 12px; border-radius: 12px;
+  border: 2px solid; font-size: 13px; font-weight: 700;
+  pointer-events: none; user-select: none;
+  animation: slideUp 0.3s ease;
+}
+.hand-card.racer { border-color: #ff9900; color: #ff9900; background: #1a1000; }
+.hand-card.judge { border-color: #cc44ff; color: #cc44ff; background: #110022; }
+
+/* ── DEBUG-панель ─────────────────────────── */
+#debug-toggle {
+  position: fixed; bottom: 12px; right: 12px; z-index: 400;
+  width: 44px; height: 44px; border-radius: 50%; border: none;
+  background: rgba(20,20,30,0.85); color: #fff; font-size: 20px; cursor: pointer;
+  box-shadow: 0 2px 8px #0008;
+}
+#debug-panel {
+  position: fixed; bottom: 64px; right: 12px; z-index: 400;
+  display: flex; flex-direction: column; gap: 6px;
+  background: rgba(16,16,26,0.96); border: 1px solid #444; border-radius: 12px;
+  padding: 12px; width: 200px; box-shadow: 0 4px 16px #000a;
+}
+#debug-panel.hidden { display: none; }
+.debug-title { color: #f0c040; font-size: 12px; font-weight: 800; text-align: center; }
+.debug-btn {
+  padding: 8px 10px; border-radius: 8px; border: 1px solid #555;
+  background: #232333; color: #ddd; font-size: 13px; font-weight: 700; cursor: pointer;
+}
+.debug-btn:active { background: #3a3a4a; }
+.debug-btn.racer { border-color: #ff9900; color: #ff9900; }
+.debug-btn.judge { border-color: #cc44ff; color: #cc44ff; }
+.debug-row { display: flex; gap: 6px; }
+.debug-row input {
+  width: 56px; padding: 6px; border-radius: 8px; border: 1px solid #555;
+  background: #232333; color: #fff; font-size: 13px; text-align: center;
+}
+.debug-row .debug-btn { flex: 1; }
+.debug-hint { color: #777; font-size: 10px; text-align: center; line-height: 1.4; }
+
+/* ── ЗАГЛУШКА ─────────────────────────────── */
+#screen-blind { background: #1a1a2e; gap: 20px; cursor: pointer; }
+#screen-blind h2 { font-size: 26px; font-weight: 700; text-align: center; line-height: 1.4; }
+#screen-blind p  { font-size: 15px; color: #aaa; }
+#blind-tap-hint {
+  margin-top: 8px;
+  font-size: 14px; color: #555;
+  animation: pulse 1.4s ease-in-out infinite;
+}
+
+/* ── ЗАДАНИЕ ──────────────────────────────── */
+#screen-task {
+  background: #1a1a2e; flex-direction: column; gap: 12px;
+  /* Учёт чёлки/Dynamic Island сверху и домашнего индикатора снизу. */
+  padding: calc(env(safe-area-inset-top, 0px) + 16px) 16px calc(env(safe-area-inset-bottom, 0px) + 16px);
+}
+/* Бейдж статуса соперника — на экране слова и у кубика (только онлайн). */
+.mode-badge { font-size: 12px; font-weight: 800; padding: 3px 11px; border-radius: 12px; letter-spacing: 0.3px; align-self: center; white-space: nowrap; }
+.mode-badge.online { background: #4caf5022; color: #4caf50; }  /* соперник в сети */
+.mode-badge.dc     { background: #ff6b6b22; color: #ff6b6b; }  /* соперник не в сети */
+#task-header { display: flex; align-items: center; justify-content: space-between; width: 100%; }
+#task-counter { font-size: 17px; font-weight: 700; color: #f0c040; }
+#task-possible { font-size: 13px; font-weight: 600; color: #7fb0ff; white-space: nowrap; }
+#task-timer   { font-size: 22px; font-weight: 700; color: #ff6b6b; transition: color 0.3s; }
+#task-timer.panic { animation: timerPanic 0.5s ease-in-out infinite; }
+
+#task-source-word {
+  padding: 8px 16px; border-radius: 10px;
+  background: #12122a; border: 1px solid #333;
+  font-size: 13px; color: #888; letter-spacing: 1px;
+  width: 100%; max-width: 500px; text-align: center;
+}
+
+#task-word-display {
+  min-height: 50px;
+  width: 100%; max-width: 500px;
+  background: #252540; border-radius: 14px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 24px; font-weight: 700; letter-spacing: 5px;
+  padding: 0 16px; color: #fff;
+  transition: background 0.2s, box-shadow 0.2s;
+  border: 2px solid transparent;
+}
+#task-word-display { gap: 4px; }
+.typed-letter {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 30px; padding: 2px 6px; border-radius: 8px;
+  background: rgba(255,255,255,0.07); cursor: pointer;
+  transition: background 0.12s, transform 0.12s;
+}
+.typed-letter:active { background: rgba(255,80,80,0.4); transform: scale(0.85); }
+#task-word-display.flash-ok    { animation: wordFlash 0.5s ease; }
+#task-word-display.shake-err   { animation: shake 0.4s ease; border-color: #ff4444; }
+
+#task-letters { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; width: 100%; max-width: 460px; margin: 0 auto; box-sizing: border-box; }
+.letter-btn {
+  width: 38px; height: 38px;
+  border-radius: 10px; border: 2px solid #444;
+  background: #252540; color: #fff;
+  font-size: 17px; font-weight: 700;
+  cursor: pointer; transition: all 0.1s;
+}
+.letter-btn:active { transform: scale(0.82); background: #4a4a80; }
+.letter-btn.used   { opacity: 0; pointer-events: none; transform: scale(0.6); transition: all 0.15s; }
+
+#task-actions { display: flex; gap: 12px; }
+#btn-ok {
+  padding: 10px 28px; border-radius: 20px; border: none;
+  background: #4caf50; color: #fff;
+  font-size: 16px; font-weight: 700; cursor: pointer; transition: all 0.15s;
+}
+#btn-ok:active { transform: scale(0.91); }
+#btn-clear {
+  padding: 10px 20px; border-radius: 20px; border: 2px solid #555;
+  background: transparent; color: #aaa;
+  font-size: 16px; cursor: pointer; transition: all 0.15s;
+}
+#btn-clear:active { background: #333; }
+
+#task-used-words { width: 100%; max-width: 500px; display: flex; flex-wrap: wrap; gap: 6px; }
+.used-word-tag {
+  padding: 4px 10px; border-radius: 12px;
+  background: #1a3a1a; color: #7f7; font-size: 13px;
+  border: 1px solid #4caf5060;
+  animation: slideUp 0.25s ease;
+}
+#task-error { color: #ff6b6b; font-size: 13px; min-height: 18px; text-align: center; }
+
+/* ── РЕЗУЛЬТАТ ────────────────────────────── */
+#screen-result { background: #1a1a2e; gap: 18px; }
+#result-emoji { font-size: 72px; animation: winPop 0.5s ease; }
+#result-text  { font-size: 22px; font-weight: 700; text-align: center; line-height: 1.4; }
+#result-sub   { font-size: 15px; color: #aaa; }
+/* Список всех возможных слов при провале — с прокруткой. */
+#result-words {
+  display: none; flex-wrap: wrap; gap: 6px; justify-content: center;
+  width: 100%; max-width: 520px; max-height: 34vh; overflow-y: auto;
+  padding: 4px 8px;
+}
+#result-words.show { display: flex; }
+#result-words .rw-tag {
+  background: #252540; border: 1px solid #3a3a5a; border-radius: 10px;
+  padding: 3px 9px; font-size: 13px; color: #cdd;
+}
+#btn-continue {
+  padding: 14px 36px; border-radius: 24px; border: none;
+  background: #f0c040; color: #1a1a2e;
+  font-size: 17px; font-weight: 700; cursor: pointer;
+  animation: slideUp 0.3s ease;
+}
+#btn-continue:active { transform: scale(0.93); }
+
+/* ── СУДЬЯ ────────────────────────────────── */
+#screen-judge { background: #1a1a2e; gap: 20px; }
+#screen-judge h2 { font-size: 24px; font-weight: 700; color: #cc44ff; }
+#screen-judge p  { font-size: 15px; color: #aaa; }
+#judge-targets { display: flex; flex-direction: column; gap: 12px; width: 260px; }
+.judge-target-btn {
+  padding: 14px; border-radius: 14px;
+  border: 2px solid #444; background: #1a0a2a; color: #fff;
+  font-size: 16px; font-weight: 600; cursor: pointer;
+  display: flex; align-items: center; gap: 10px;
+  transition: all 0.15s;
+  animation: judgeEnter 0.3s ease both;
+}
+.judge-target-btn:active { background: #3a1a5a; border-color: #cc44ff; transform: scale(0.96); }
+
+/* ── ПОБЕДА ───────────────────────────────── */
+@keyframes winGlow { 0%,100%{filter:drop-shadow(0 0 20px currentColor)} 50%{filter:drop-shadow(0 0 60px currentColor)} }
+@keyframes winSlide { from{opacity:0;transform:translateY(30px)} to{opacity:1;transform:translateY(0)} }
+#screen-win { background: radial-gradient(ellipse at 50% 30%, #1a2a0e 0%, #0a0a1a 70%); gap: 0; overflow: hidden; padding: calc(env(safe-area-inset-top, 0px) + 16px) 16px calc(env(safe-area-inset-bottom, 0px) + 16px); }
+#win-podium { display:flex; flex-direction:column; align-items:center; gap:10px; z-index:1; }
+#win-trophy { font-size: 88px; animation: winPop 0.7s cubic-bezier(.34,1.56,.64,1); }
+#win-winner-name { font-size: 44px; font-weight:900; animation: winPop 0.6s ease 0.15s both; animation: winGlow 2s ease-in-out infinite, winPop 0.6s ease 0.15s both; }
+#win-winner-label { font-size:17px; color:#aaa; animation:winSlide 0.5s ease 0.3s both; margin-bottom:12px; }
+#win-stats { display:flex; gap:8px; flex-wrap:wrap; justify-content:center; animation:winSlide 0.5s ease 0.45s both; }
+.win-stat-chip { padding:6px 14px; border-radius:20px; font-size:13px; font-weight:700; background:#ffffff0d; }
+.win-buttons { display:flex; gap:12px; margin-top:28px; flex-wrap:wrap; justify-content:center; animation:winSlide 0.5s ease 0.55s both; z-index:1; }
+.win-btn { padding:14px 32px; font-size:16px; font-weight:800; border:none; border-radius:20px; cursor:pointer; transition:transform 0.12s; }
+.win-btn:active { transform:scale(0.93); }
+.win-btn.primary { background:linear-gradient(135deg,#f0c040,#e8920a); color:#1a0800; }
+.win-btn.secondary { background:#ffffff15; color:#aaa; }
+#btn-restart {
+  padding: 14px 36px; border-radius: 24px; border: none;
+  background: #f0c040; color: #1a1a2e;
+  font-size: 17px; font-weight: 700; cursor: pointer;
+  animation: slideUp 0.4s ease 0.3s both;
+}
+#btn-restart:active { transform: scale(0.93); }
+#confetti-container { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.confetti-piece {
+  position: absolute; width: 10px; height: 10px;
+  border-radius: 2px;
+  animation: confettiFall linear forwards;
+}
+
+/* ── ОВЕРЛЕЙ СПЕЦКАРТЫ ────────────────────── */
+#overlay-special {
+  display: none; position: fixed; inset: 0; z-index: 100;
+  background: #000b; align-items: center; justify-content: center;
+}
+#overlay-special.show { display: flex; }
+
+.special-popup {
+  border-radius: 24px; padding: 32px 28px;
+  display: flex; flex-direction: column; gap: 16px;
+  align-items: center; width: 300px;
+  animation: cardFlip 0.45s ease;
+}
+.special-popup.racer-popup {
+  background: linear-gradient(145deg,#2a1500,#1a0e00);
+  border: 2px solid #ff9900;
+  box-shadow: 0 0 40px #ff990040;
+}
+.special-popup.judge-popup {
+  background: linear-gradient(145deg,#180028,#0e0018);
+  border: 2px solid #cc44ff;
+  box-shadow: 0 0 40px #cc44ff40;
+}
+.special-popup-icon { font-size: 52px; animation: racerZoom 0.5s ease; }
+.special-popup h3 { font-size: 22px; font-weight: 800; text-align: center; }
+.racer-popup h3 { color: #ff9900; }
+.judge-popup h3 { color: #cc44ff; }
+.special-popup p  { font-size: 14px; color: #ccc; text-align: center; line-height: 1.5; }
+.special-popup-btns { display: flex; gap: 12px; margin-top: 4px; }
+.special-popup-btns button {
+  padding: 11px 22px; border-radius: 20px; border: none;
+  font-size: 15px; font-weight: 700; cursor: pointer; transition: all 0.15s;
+}
+.special-popup-btns button:active { transform: scale(0.91); }
+#btn-use-special.racer { background: #ff9900; color: #000; }
+#btn-use-special.judge { background: #cc44ff; color: #000; }
+#btn-skip-special { background: #2a2a3a; color: #888; }
+#btn-switch-special {
+  margin-top: 8px; padding: 8px 18px; border-radius: 18px;
+  border: 1.5px solid #555; background: transparent; color: #bbb;
+  font-size: 13px; font-weight: 700; cursor: pointer; transition: all 0.15s;
+}
+#btn-switch-special:active { transform: scale(0.93); background: #2a2a3a; }
+
+/* ── ТОСТ ─────────────────────────────────── */
+#toast {
+  position: fixed; bottom: calc(env(safe-area-inset-bottom, 0px) + 88px); left: 50%; transform: translateX(-50%);
+  z-index: 200; pointer-events: none;
+  padding: 10px 20px; border-radius: 20px;
+  font-size: 15px; font-weight: 700;
+  background: #252540; border: 2px solid #f0c040; color: #f0c040;
+  max-width: calc(100vw - 32px); text-align: center; opacity: 0;
+}
+#toast.show { animation: toastIn 0.3s ease forwards; }
+#toast.hide { animation: toastOut 0.3s ease forwards; }
+
+/* ── 3D КУБИК ─────────────────────────────── */
+#overlay-dice {
+  display: none; position: fixed; inset: 0; z-index: 150;
+  background: #000d; align-items: center; justify-content: center;
+  flex-direction: column; gap: 28px;
+}
+#overlay-dice.show { display: flex; }
+#dice-label { font-size: 17px; color: #aaa; letter-spacing: 1px; }
+
+/* Контейнер для 3D-кубика (Three.js рисует <canvas> внутри). */
+#dice3d {
+  width: 170px; height: 170px;
+  filter: drop-shadow(0 12px 18px #0008);
+}
+#dice3d canvas { display: block; width: 100%; height: 100%; }
+
+#dice-result-text {
+  font-size: 22px; font-weight: 800; color: #f0c040;
+  opacity: 0; transition: opacity 0.3s;
+  text-align: center;
+  /* Резервируем высоту, чтобы появление текста не сдвигало вёрстку (экран не дёргался). */
+  min-height: 30px;
+}
+#dice-result-text.show { opacity: 1; animation: slideUp 0.3s ease; }
+
+/* ── SCORE POPUP ──────────────────────────── */
+.score-float {
+  position: absolute; z-index: 50;
+  font-size: 20px; font-weight: 900;
+  pointer-events: none;
+  animation: scorePopup 1s ease forwards;
+  text-shadow: 0 2px 8px #000;
+}
+
+/* ── КАЛИБРОВКА ───────────────────────────── */
+#debug-overlay {
+  display: none; position: absolute; inset: 0;
+  pointer-events: none; z-index: 90;
+}
+#debug-overlay.show { display: block; }
+.debug-dot {
+  position: absolute;
+  width: 22px; height: 22px;
+  background: #ff003366;
+  border: 2px solid #ff0033;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 8px; font-weight: 900; color: #fff;
+  line-height: 1;
+  pointer-events: none;
+}
+.debug-dot.placed {
+  background: #00cc4466;
+  border-color: #00cc44;
+  width: 18px; height: 18px;
+}
+.debug-dot.next-dot {
+  background: #fff3;
+  border: 2px dashed #fff;
+  animation: pulse 0.8s ease-in-out infinite;
+}
+
+#calib-bar {
+  display: none;
+  position: absolute; bottom: 0; left: 0; right: 0;
+  background: #000d; backdrop-filter: blur(4px);
+  padding: 8px 12px;
+  align-items: center; justify-content: space-between;
+  z-index: 95; gap: 8px;
+}
+#calib-bar.show { display: flex; }
+#calib-count { font-size: 14px; font-weight: 800; color: #f0c040; flex-shrink: 0; }
+.calib-btn {
+  padding: 7px 14px; border-radius: 12px; border: none;
+  font-size: 13px; font-weight: 700; cursor: pointer;
+  transition: all 0.15s; flex-shrink: 0;
+}
+.calib-btn:active { transform: scale(0.9); }
+#calib-undo  { background: #333; color: #aaa; }
+#calib-reset { background: #500; color: #f88; }
+#calib-done  { background: #f0c040; color: #1a1a2e; }
+#calib-done.ready { background: #4caf50; color: #fff; }
+
+#arrows-layer { position: absolute; pointer-events: none; z-index: 6; overflow: visible; }
+#editor-bar {
+  display: none;
+  position: absolute; bottom: 0; left: 0; right: 0;
+  background: #000d; backdrop-filter: blur(4px);
+  padding: 8px 12px; align-items: center; justify-content: space-between;
+  z-index: 96; gap: 8px;
+}
+#editor-bar.show { display: flex; }
+#editor-count { font-size: 13px; font-weight: 800; color: #8fe2f5; flex-shrink: 0; }
+.editor-pick { outline: 3px solid #ffd24a !important; outline-offset: 1px; }
+
+/* ── ТАЧ (iPad / сенсорные экраны): только при pointer: coarse, десктоп не затронут ── */
+@media (pointer: coarse) {
+  html, body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; -webkit-text-size-adjust: 100%; }
+  button, [onclick], .typed-letter, .letter-btn, .setup-token, canvas, #field-wrap { touch-action: manipulation; -webkit-touch-callout: none; }
+  canvas { touch-action: none; }
+  input, textarea { -webkit-user-select: text; user-select: text; touch-action: manipulation; font-size: max(16px, 1em); }
+  .letter-btn { width: 46px; height: 46px; }
+  .typed-letter { min-width: 40px; min-height: 44px; }
+  #btn-pause { width: 44px; height: 44px; }
+  .setup-remove { width: 44px; height: 44px; }
+  .bot-toggle, .diff-toggle { min-height: 44px; padding-left: 14px; padding-right: 14px; }
+  .calib-btn { min-height: 44px; }
+  .btn-back { min-height: 44px; min-width: 44px; }
+  #task-letters { gap: 8px; }
+  #task-actions button { min-height: 48px; }
+  /* клавиатура: поля ввода не должны прилипать к краю и перекрываться */
+  .screen.active { scroll-padding-bottom: 40vh; }
+}
+body.kb-open .screen.active { justify-content: flex-start; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+</style>
+</head>
+<body>
+
+<!-- ГЛАВНОЕ МЕНЮ -->
+<div id="screen-menu" class="screen">
+  <button id="btn-sound" class="sound-toggle" onclick="toggleSound(event)">🔊</button>
+  <button id="btn-lang" class="lang-toggle" onclick="toggleLang(event)">EN</button>
+  <div class="menu-flag-top"></div>
+  <div class="menu-title">
+    <span class="menu-title-main">Vocabulary<br>Race</span>
+    <span class="menu-title-sub" data-i18n="subtitle">Словарная гонка</span>
+  </div>
+  <button id="menu-continue-btn" class="menu-cont-btn" style="display:none">▶️ Продолжить партию</button>
+  <button class="menu-play-btn" onclick="showScreen('screen-setup')" data-i18n="play">🏁 Играть</button>
+  <button class="menu-online-btn" onclick="openOnline()" data-i18n="online">🌐 Онлайн</button>
+  <button class="menu-about-btn" onclick="showScreen('screen-about')" data-i18n="aboutBtn">ℹ️ Об игре</button>
+  <div class="menu-car left">🏎️</div>
+  <div class="menu-car right">🏎️</div>
+</div>
+
+<!-- ОБ ИГРЕ -->
+<div id="screen-about" class="screen">
+  <button class="btn-back" onclick="showScreen('screen-menu')" data-i18n="back">← Назад</button>
+  <div class="about-box">
+    <h2 data-i18n="aboutTitle">Об игре</h2>
+    <div class="about-author"><b data-i18n="aboutAuthor">Автор</b>: <span data-i18n="aboutAuthorName">Марков Лука Александрович</span></div>
+
+    <div class="about-sec">
+      <h3 data-i18n="aboutRulesTitle">Правила</h3>
+      <p data-i18n="aboutRulesGoal">🏁 Цель — первым доехать до финиша (50-я клетка).</p>
+      <p data-i18n="aboutRulesTurn">🎲 В свой ход бросаешь кубик (1–6) — столько слов нужно составить из букв карточки-слова за 60 секунд.</p>
+      <p data-i18n="aboutRulesMove">✅ Справился — едешь вперёд на число выпавших слов. ❌ Не справился — остаёшься на месте.</p>
+      <p data-i18n="aboutRulesCells">На поле есть спецклетки: 🟢 рывок вперёд, 🔴 откат назад, ⏩ питстоп — удлинённая дорога (10 клеток ради +5).</p>
+      <p data-i18n="aboutRulesCards">Иногда выпадают карточки: 🏎️ Гонщик — рывок вперёд без задания; ⚖️ Судья — забрать очки у соперника.</p>
+      <p data-i18n="aboutRulesPlayers">👥 Играть можно 1–4 игрокам с ботами или вдвоём онлайн.</p>
+    </div>
+
+    <div class="about-sec">
+      <h3 data-i18n="aboutEnTitle">Английский словарь</h3>
+      <p data-i18n="aboutEnSrc">Основан на данных Princeton WordNet 3.0, полученных через NLTK. Отфильтрован по длине 2–9 букв.</p>
+      <p data-i18n="aboutEnLic">WordNet® — зарегистрированное торговое наименование. © Принстонский университет. Используется по лицензии WordNet. Игра не аффилирована с Принстонским университетом и не одобрена им.</p>
+      <p class="about-lic"><a href="https://wordnet.princeton.edu/license-and-commercial-use" target="_blank" rel="noopener">wordnet.princeton.edu/license-and-commercial-use</a></p>
+    </div>
+
+    <div class="about-sec">
+      <h3 data-i18n="aboutRuTitle">Русский словарь</h3>
+      <p data-i18n="aboutRuSrc">Основан на данных OpenCorpora, полученных через pymorphy3-dicts-ru 2.4.417150.4580142. Словарь изменён: отфильтрованы существительные, имена собственные, аббревиатуры, разговорные/жаргонные пометы и стоп-слова.</p>
+      <p data-i18n="aboutRuLic">Данные русского словаря распространяются по лицензии Creative Commons Attribution-ShareAlike 3.0 Unported (CC BY-SA 3.0). Файл dictionary.txt и производные от него — на тех же условиях.</p>
+      <p class="about-lic"><a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">creativecommons.org/licenses/by-sa/3.0</a></p>
+    </div>
+  </div>
+</div>
+
+<!-- ЗАГРУЗКА -->
+<div id="screen-logo" class="screen active">
+  <img class="logo" src="assets/logo.png" alt="Vocabulary Race" onerror="this.style.display='none'" />
+  <div id="loading-bar-wrap"><div id="loading-bar"></div></div>
+  <p id="loading-status">Loading dictionary…</p>
+</div>
+
+<!-- НАСТРОЙКА ИГРЫ -->
+<div id="screen-setup" class="screen">
+  <button class="btn-back" onclick="showScreen('screen-menu')" data-i18n="back">← Назад</button>
+  <h2 data-i18n="setupTitle">Настрой гонку</h2>
+  <div class="setup-slots" id="setup-slots"></div>
+  <div id="setup-warn" style="display:none"></div>
+  <button class="btn-start" id="btn-start-game" onclick="startGameFromSetup()" data-i18n="startRace">🏁 Начать гонку</button>
+</div>
+
+<!-- ОНЛАЙН -->
+<div id="screen-online" class="screen">
+  <button class="btn-back" onclick="leaveOnline()" data-i18n="back">← Назад</button>
+  <h2 data-i18n="onlineTitle">🌐 Онлайн · 2 игрока</h2>
+  <div id="online-choice" class="online-box">
+    <input id="online-nick-input" maxlength="12" placeholder="Ваш ник" data-i18n-ph="nickPlaceholder" autocomplete="off" inputmode="latin" oninput="filterNickInput(this)" />
+    <button class="btn-start quick" onclick="quickMatch()" data-i18n="quickMatch">🎲 Случайная игра</button>
+    <div class="online-or" data-i18n="or">— или —</div>
+    <button class="btn-start" onclick="createRoom()" data-i18n="createRoom">➕ Создать игру</button>
+    <input id="online-code-input" maxlength="6" placeholder="КОД" data-i18n-ph="codePlaceholder" autocomplete="off" autocapitalize="characters" />
+    <button class="btn-start join" onclick="joinRoom()" data-i18n="joinRoom">🔑 Войти по коду</button>
+    <div id="online-error" style="color:#ff6b6b;font-size:13px;min-height:16px;"></div>
+  </div>
+  <div id="online-wait" class="online-box" style="display:none">
+    <div class="online-code-display" data-i18n="roomCodeLabel">Код комнаты — назови сопернику:</div>
+    <div id="online-room-code">----</div>
+    <div class="bot-dots">⏳</div>
+    <div id="online-status">Ждём соперника…</div>
+  </div>
+</div>
+
+<!-- ГЛАВНОЕ ПОЛЕ -->
+<div id="screen-game" class="screen">
+  <div id="game-header">
+    <button id="btn-pause" onclick="openPause()">☰</button>
+    <div id="scoreboard"></div>
+    <div id="opp-status"></div>
+    <div id="turn-label">Ход: —</div>
+  </div>
+  <div id="field-wrap" onclick="handleFieldTap(event)">
+    <img id="field-img" src="assets/board_art_numbered_marked.png" alt="field" />
+    <div id="cells-layer"></div>
+    <svg id="arrows-layer"></svg>
+    <div id="tokens-layer"></div>
+    <div id="debug-overlay"></div>
+    <div id="calib-bar">
+      <div id="calib-count">Точка: 0 / 50</div>
+      <button class="calib-btn" id="calib-undo"  onclick="calibUndo(event)">↩ Отмена</button>
+      <button class="calib-btn" id="calib-reset" onclick="calibReset(event)">✕ Сброс</button>
+      <button class="calib-btn" id="calib-done"  onclick="calibDone(event)">✓ Готово</button>
+    </div>
+    <div id="editor-bar">
+      <div id="editor-count">Редактор</div>
+      <button class="calib-btn" id="editor-undo"  onclick="editorUndo(event)">↩ Отмена</button>
+      <button class="calib-btn" id="editor-reset" onclick="editorReset(event)">✕ Сброс</button>
+      <button class="calib-btn" id="editor-done"  onclick="editorDone(event)">✓ Готово</button>
+    </div>
+  </div>
+  <div id="game-footer">
+    <div id="special-cards-ui"></div>
+    <button id="btn-play-turn" onclick="startTurn()" data-i18n="startTurn">Начать ход</button>
+  </div>
+  </div>
+
+<!-- ЗАГЛУШКА -->
+<div id="screen-blind" class="screen" onclick="beginTask()">
+  <h2 id="blind-text">Нажмите чтобы начать</h2>
+  <p data-i18n="dontPeek">Другие — не смотрите!</p>
+  <div id="blind-tap-hint" data-i18n="tapScreen">👆 нажмите на экран</div>
+</div>
+
+<!-- ЗАДАНИЕ -->
+<div id="screen-task" class="screen">
+  <div id="task-mode-badge" class="mode-badge" style="display:none"></div>
+  <div id="task-header">
+    <div id="task-counter">Слова: 0/2</div>
+    <div id="task-possible">Можно: 0</div>
+    <div id="task-timer">60⏰</div>
+  </div>
+  <div id="task-source-word">КАРТОЧКА</div>
+  <div id="task-word-display">_ _ _</div>
+  <div id="task-letters"></div>
+  <div id="task-actions">
+    <button id="btn-ok" onclick="submitWord()" data-i18n="ok">✓ OK</button>
+    <button id="btn-clear" onclick="clearWord()" data-i18n="clear">✕ Сброс</button>
+  </div>
+  <div id="task-error"></div>
+  <div id="task-used-words"></div>
+</div>
+
+<!-- РЕЗУЛЬТАТ -->
+<div id="screen-result" class="screen">
+  <div id="result-emoji">✅</div>
+  <div id="result-text">Молодец!</div>
+  <div id="result-sub">Фишка движется…</div>
+  <div id="result-words"></div>
+  <button id="btn-continue" onclick="triggerContinue()">Продолжить →</button>
+</div>
+
+<!-- СУДЬЯ -->
+<div id="screen-judge" class="screen">
+  <h2 data-i18n="judgeTitle">⚖️ Карточка судьи</h2>
+  <p data-i18n="judgeDesc">Выбери игрока — заберёшь у него очки</p>
+  <div id="judge-targets"></div>
+</div>
+
+<!-- ПОБЕДА -->
+<div id="screen-win" class="screen">
+  <div id="confetti-container"></div>
+  <div id="win-podium">
+    <div id="win-trophy">🏆</div>
+    <div id="win-winner-name">Победитель</div>
+    <div id="win-winner-label">победил в гонке!</div>
+    <div id="win-stats"></div>
+  </div>
+  <div class="win-buttons">
+    <button class="win-btn primary" onclick="location.reload()" data-i18n="playAgain">🔄 Играть снова</button>
+    <button class="win-btn secondary" onclick="showScreen('screen-menu')" data-i18n="toMenu">🏠 В меню</button>
+  </div>
+</div>
+
+<!-- БОТ — ОВЕРЛЕЙ -->
+<div id="overlay-bot">
+  <div class="bot-dots">🤖</div>
+  <div id="bot-thinking-label">Бот думает…</div>
+  <div id="bot-thinking-sub" data-i18n="botSub">подбирает слова</div>
+</div>
+
+<!-- 3D КУБИК -->
+<div id="overlay-dice">
+  <div id="dice-mode-badge" class="mode-badge" style="display:none"></div>
+  <div id="dice-label" data-i18n="diceRoll">Бросок кубика</div>
+  <div id="dice3d"></div>
+  <div id="dice-result-text"></div>
+</div>
+
+<!-- ОВЕРЛЕЙ КАЛИБРОВКИ — КОПИРОВАТЬ ROUTE -->
+<div id="overlay-calib-copy" style="display:none; position:fixed; inset:0; background:#000d; z-index:9999; flex-direction:column; align-items:center; justify-content:center; padding:16px; gap:12px;">
+  <div style="color:#f0c040; font-size:15px; font-weight:800;">Скопируй и вставь в index.html:</div>
+  <textarea id="calib-route-text" readonly
+    style="width:100%; max-width:500px; height:180px; background:#111; color:#4caf50; font-family:monospace; font-size:11px; border:1px solid #333; border-radius:10px; padding:10px; resize:none;"
+  ></textarea>
+  <button onclick="selectCalibText()" style="padding:10px 28px; background:#f0c040; color:#1a1a2e; font-size:15px; font-weight:800; border:none; border-radius:14px; cursor:pointer;">Выделить всё</button>
+  <button onclick="document.getElementById('overlay-calib-copy').style.display='none'" style="padding:8px 24px; background:#333; color:#aaa; font-size:13px; font-weight:700; border:none; border-radius:12px; cursor:pointer;">Закрыть</button>
+</div>
+
+<!-- ОВЕРЛЕЙ СПЕЦКАРТЫ -->
+<div id="overlay-special">
+  <div id="special-popup" class="special-popup racer-popup">
+    <div class="special-popup-icon" id="special-popup-icon">🏎️</div>
+    <h3 id="special-card-title">Карточка гонщика</h3>
+    <p id="special-card-desc">Продвинуться вперёд без задания</p>
+    <button id="btn-switch-special" onclick="switchSpecialCard()" style="display:none;">↔ Другая карта</button>
+    <div class="special-popup-btns">
+      <button id="btn-use-special" onclick="useSpecialCard()" data-i18n="use">Использовать</button>
+      <button id="btn-skip-special" onclick="hideSpecialOverlay()" data-i18n="skip">Пропустить</button>
+    </div>
+  </div>
+</div>
+
+<!-- ТОСТ -->
+<div id="toast"></div>
+
+<!-- ДИСКОННЕКТ -->
+<div id="overlay-disconnect">
+  <div class="dc-emoji" id="dc-emoji">🔌</div>
+  <div class="dc-text" id="dc-text">Соперник отключился</div>
+  <div class="dc-sub" id="dc-sub">Вы победили!</div>
+  <button class="win-btn primary" id="dc-reconnect" onclick="reconnectOnline()" data-i18n="reconnect" style="display:none">🔄 Переподключиться</button>
+  <button class="win-btn secondary" id="dc-menu" onclick="leaveOnline()" data-i18n="toMenu">🏠 В меню</button>
+</div>
+
+<!-- ПАУЗА -->
+<div id="overlay-pause">
+  <h3 data-i18n="pauseTitle">⏸️ Пауза</h3>
+  <div id="pause-buttons" style="display:flex;flex-direction:column;gap:12px;align-items:center;width:100%;"></div>
+</div>
+
+<script src="lib/supabase.js"></script>
+<script src="lib/three.min.js"></script>
+<script src="lib/dice3d.js"></script>
+<script src="lib/profanity.js"></script>
+<script>
+// ═══════════════════════════════════════════
+// КОНФИГУРАЦИЯ
+// ═══════════════════════════════════════════
+// Debug-режим: 🐞-панель и ROUTE-калибровка. В релизе ОТКЛЮЧЁН наглухо.
+// Включения через ?debug=1 / localStorage убраны намеренно (безопасность: нельзя
+// активировать читы/телепорт в боевой сборке). Для разработки временно поставь true.
+const DEBUG_ENABLED = false;
+
+const WIN_SCORE  = 50;   // старт = score 0 (стартовая черта), финиш = 50-я клетка (индексы 0..50)
+const TASK_TIME  = 60;
+
+// Спецклетки-стрелки (нарисованы на board_art): встал на клетку → прыжок на to.
+// Индексы 0-based (клетка на табло = индекс+1). to>from — вперёд, to<from — назад.
+// Ключи и to — НОМЕРА клеток с поля (1..50), как видит игрок.
+// В коде сравниваем boardPos(p)+1 с ключом (см. moveToken/renderCells).
+// Сдвинуты на +1 относительно старой нумерации: добавлена стартовая клетка 0,
+// поэтому все клетки поля сместились на одну позицию вперёд.
+const SPECIAL = {
+  13: { type: 'back', to: 8  },
+  12: { type: 'fwd',  to: 17 },
+  29: { type: 'fwd',  to: 34 },
+  30: { type: 'back', to: 25 },
+  35: { type: 'fwd',  to: 40 },
+  44: { type: 'back', to: 39 },
+  43: { type: 'fwd',  to: 48 },
+};
+
+// Питстоп — путь-КРЮК (удлинённая дорога, нарисован на board_art). Вход = ближайшая
+// клетка к первой точке PIT_ROUTE, выход = к последней. Внутри 10 клеток, а выводит
+// всего на +5 — медленнее основной дороги. Пока едешь — очки заморожены,
+// начисляются разом в конце (продвижение до выходной клетки).
+const PIT_ROUTE = [
+  [29.3,75.5],[32.3,73.4],[34.1,72],[36.3,70.6],[37.6,68.9],[37.6,67.5],
+  [37.8,66.6],[37.6,64.8],[35.8,63.2],[33.6,61.8],[31.3,60.2],[28.3,58.4],
+];
+// Внутренние клетки питстопа-крюка (между входом кл.14 и выходом кл.19) — 10 шт.
+// По ним идёшь пошагово: каждый шаг = слово, пропустить нельзя.
+const PIT_CELLS = PIT_ROUTE.slice(1, PIT_ROUTE.length - 1);
+const MOVE_DELAY = 420;
+let wordsNeeded  = 2;
+
+// Сила бота — явная вероятность успеха хода (не зависит от кубика/выборки)
+const BOT_LEVELS = ['easy', 'normal', 'hard'];
+const BOT_RATE   = { easy: 0.65, normal: 0.80, hard: 0.92 };
+const BOT_EMOJI  = { easy: '😊', normal: '😐', hard: '🔥' };
+const BOT_NAME   = { easy: 'Лёгкий', normal: 'Средний', hard: 'Сложный' };
+
+const SPECIAL_DEF = {
+  racer: { type: 'racer', icon: '🏎️' },
+  judge: { type: 'judge', icon: '⚖️' },
+};
+// Локализованная подпись карты по типу (вычисляется в рантайме через t()).
+function cardLabel(type) {
+  const icon = SPECIAL_DEF[type] ? SPECIAL_DEF[type].icon : '🃏';
+  return icon + ' ' + (type === 'racer' ? t('racerName') : t('judgeName'));
+}
+
+const PLAYERS_CONFIG = [
+  { id:0, name:'Синий',   color:'#4a9eff', img:'assets/PlayerBlue.png'   },
+  { id:1, name:'Зелёный', color:'#4caf50', img:'assets/PlayerGreen.png'  },
+  { id:2, name:'Жёлтый',  color:'#f0c040', img:'assets/PlayerYellow.png' },
+  { id:3, name:'Красный', color:'#ff5252', img:'assets/PlayerRed.png'    },
+];
+
+// Маршрут: [left%, top%] по треку (откалиброваны вручную).
+// Индекс 0 = СТАРТОВАЯ ЧЕРТА (score 0), далее клетки 1..50. Финиш = индекс 50.
+const ROUTE = [
+  [18.5,91.8],
+  [27.1,91.4],[36.8,91],[46.9,91],[56.9,91],[66.8,91.2],[76.5,90.6],
+  [83.3,86.7],[84.1,81.2],[78.6,76.8],[69.3,75.3],[60.1,74.5],[50,74],
+  [39.5,75.9],[29.5,75.3],[19.9,74.1],[13.6,70],[12.3,64.4],[19.1,60],
+  [28.4,58.8],[38.6,58.7],[48.3,58.7],[58.2,58.7],[68.2,58.8],[78,57.7],
+  [83.8,53.2],[85.4,46.9],[76.5,43.4],[68.1,42.3],[58.1,42.2],[48.9,42.2],
+  [38.4,42.2],[28.4,42.2],[18.3,40.7],[14.1,36.6],[12.8,30.5],[18.7,26.6],
+  [29,25.8],[38.4,25.5],[49.3,26.9],[59.7,26],[69.6,25.8],[79,24.2],
+  [84.1,19.6],[83.4,14.1],[77.1,10.2],[66.8,9.5],[56.8,9.2],[47.7,9.4],
+  [37.2,9.2],[27.6,9.5],
+];
+
+// Вход/выход питстопа — ближайшие клетки ROUTE к концам PIT_ROUTE.
+function _nearestRouteIdx(pt) {
+  let best = 0, bd = 1e9;
+  ROUTE.forEach((r, i) => { const d = Math.hypot(r[0]-pt[0], r[1]-pt[1]); if (d < bd) { bd = d; best = i; } });
+  return best;
+}
+const PIT_ENTRY = _nearestRouteIdx(PIT_ROUTE[0]);
+const PIT_EXIT  = _nearestRouteIdx(PIT_ROUTE[PIT_ROUTE.length - 1]);
+
+// ═══════════════════════════════════════════
+// СОСТОЯНИЕ
+// ═══════════════════════════════════════════
+let dictionary = [];
+const DICTS = { ru: [], en: [] };
+let currentLang = 'ru';
+try { const _l = localStorage.getItem('vr_lang'); if (_l === 'en' || _l === 'ru') currentLang = _l; } catch (e) {}
+let deck = [];
+let usedWords = new Set();
+let turnsUntilSpecial = 0;   // спецкарта выдаётся раз в 5–10 ходов
+let _spectFoundSig = '';     // подпись найденных слов соперника (онлайн) — против лишних перерисовок
+let players = [];
+let currentPlayerIdx = 0;
+let currentCard = null;
+let taskPossibleWords = [];   // все слова, которые можно составить из карточки
+let taskWordsFound = [];
+let taskCurrentLetters = [];
+let taskTyped = [];
+let taskTimerInterval = null;
+let taskTimeLeft = TASK_TIME;
+let currentSpecialCard = null;
+let activeScreen = 'screen-logo';
+let gameOver = false;
+let preferredCard = null;
+
+// Гонка до финиша: позиция ограничена [0, WIN_SCORE], без зацикливания.
+function boardPos(p) { return Math.max(0, Math.min(p.score, WIN_SCORE)); }
+
+// ═══════════════════════════════════════════
+// ЗВУК (Web Audio — синтез, без файлов)
+// ═══════════════════════════════════════════
+const SFX = (() => {
+  let ctx = null;
+  let enabled = true;
+  try { enabled = localStorage.getItem('vr_sound') !== 'off'; } catch (e) {}
+
+  function ensure() {
+    if (!ctx) {
+      try { ctx = new (window.AudioContext || window.webkitAudioContext)(); }
+      catch (e) { return null; }
+    }
+    if (ctx.state === 'suspended') ctx.resume();
+    return ctx;
+  }
+
+  function tone(freq, dur, type = 'sine', vol = 0.2, when = 0, slideTo = null) {
+    if (!enabled) return;
+    const c = ensure(); if (!c) return;
+    const t0 = c.currentTime + when;
+    const osc = c.createOscillator();
+    const g = c.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, t0);
+    if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, t0 + dur);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(vol, t0 + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    osc.connect(g).connect(c.destination);
+    osc.start(t0); osc.stop(t0 + dur + 0.03);
+  }
+
+  return {
+    unlock() { ensure(); },
+    isOn() { return enabled; },
+    toggle() {
+      enabled = !enabled;
+      try { localStorage.setItem('vr_sound', enabled ? 'on' : 'off'); } catch (e) {}
+      if (enabled) this.click();
+      return enabled;
+    },
+    click()   { tone(420, 0.06, 'triangle', 0.16); },
+    move()    { tone(300, 0.09, 'sine', 0.13, 0, 380); },
+    dice()    { for (let i = 0; i < 5; i++) tone(180 + Math.random() * 320, 0.05, 'square', 0.06, i * 0.07); },
+    card()    { tone(523, 0.10, 'triangle', 0.16, 0); tone(784, 0.12, 'triangle', 0.16, 0.10); },
+    word()    { tone(880, 0.08, 'sine', 0.16, 0, 1320); },
+    success() { [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.14, 'sine', 0.18, i * 0.09)); },
+    fail()    { tone(311, 0.28, 'sawtooth', 0.16, 0, 150); },
+    error()   { tone(220, 0.12, 'square', 0.13, 0, 150); },
+    win()     { [523, 659, 784, 1047, 1319, 1047, 1319].forEach((f, i) => tone(f, 0.20, 'triangle', 0.20, i * 0.13)); },
+  };
+})();
+
+function toggleSound(e) {
+  if (e) e.stopPropagation();
+  const on = SFX.toggle();
+  document.querySelectorAll('.sound-toggle').forEach(b => b.textContent = on ? '🔊' : '🔇');
+}
+
+// Разблокировка аудио + клик по любым кнопкам
+document.addEventListener('click', e => {
+  if (e.target.closest('button')) { SFX.unlock(); SFX.click(); }
+}, true);
+['touchstart', 'keydown'].forEach(ev =>
+  window.addEventListener(ev, () => SFX.unlock(), { once: true, passive: true }));
+
+// ═══════════════════════════════════════════
+// ЛОКАЛИЗАЦИЯ (RU / EN)
+// ═══════════════════════════════════════════
+function plural(n, forms) {
+  if (currentLang === 'en') return n === 1 ? forms[0] : forms[1];
+  const a = n % 10, b = n % 100;
+  if (a === 1 && b !== 11) return forms[0];
+  if (a >= 2 && a <= 4 && (b < 10 || b >= 20)) return forms[1];
+  return forms[2] !== undefined ? forms[2] : forms[1];
+}
+function wordNoun(n)  { return currentLang === 'en' ? (n === 1 ? 'word'  : 'words')  : plural(n, ['слово', 'слова', 'слов']); }
+function cellNoun(n)  { return currentLang === 'en' ? (n === 1 ? 'cell'  : 'cells')  : plural(n, ['клетка', 'клетки', 'клеток']); }
+function pointNoun(n) { return currentLang === 'en' ? (n === 1 ? 'point' : 'points') : plural(n, ['очко', 'очка', 'очков']); }
+
+const LANG_NAMES = {
+  ru: ['Синий', 'Зелёный', 'Жёлтый', 'Красный'],
+  en: ['Blue', 'Green', 'Yellow', 'Red'],
+};
+function colorName(id) { return (LANG_NAMES[currentLang] || LANG_NAMES.ru)[id]; }
+function botLevelName(level) { return t(level === 'hard' ? 'lvlHard' : level === 'easy' ? 'lvlEasy' : 'lvlNormal'); }
+
+const I18N = {
+  ru: {
+    subtitle: 'Словарная гонка', play: '🏁 Играть', online: '🌐 Онлайн', continueGame: '▶️ Продолжить партию', continueOnline: '▶️ Продолжить онлайн-игру',
+    aboutBtn: 'ℹ️ Об игре', aboutTitle: 'Об игре', aboutAuthor: 'Автор', aboutAuthorName: 'Марков Лука Александрович',
+    aboutRulesTitle: 'Правила',
+    aboutRulesGoal: '🏁 Цель — первым доехать до финиша (50-я клетка).',
+    aboutRulesTurn: '🎲 В свой ход бросаешь кубик (1–6) — столько слов нужно составить из букв карточки-слова за 60 секунд.',
+    aboutRulesMove: '✅ Справился — едешь вперёд на число выпавших слов. ❌ Не справился — остаёшься на месте.',
+    aboutRulesCells: 'На поле есть спецклетки: 🟢 рывок вперёд, 🔴 откат назад, ⏩ питстоп — удлинённая дорога (10 клеток ради +5).',
+    aboutRulesCards: 'Иногда выпадают карточки: 🏎️ Гонщик — рывок вперёд без задания; ⚖️ Судья — забрать очки у соперника.',
+    aboutRulesPlayers: '👥 Играть можно 1–4 игрокам с ботами или вдвоём онлайн.',
+    aboutEnTitle: 'Английский словарь',
+    aboutEnSrc: 'Основан на данных Princeton WordNet 3.0, полученных через NLTK. Отфильтрован по длине 2–15 букв.',
+    aboutEnLic: 'WordNet® — зарегистрированное торговое наименование. © Принстонский университет. Используется по лицензии WordNet. Игра не аффилирована с Принстонским университетом и не одобрена им.',
+    aboutRuTitle: 'Русский словарь',
+    aboutRuSrc: 'Основан на данных OpenCorpora, полученных через pymorphy3-dicts-ru 2.4.417150.4580142. Словарь изменён: отфильтрованы существительные, имена собственные, аббревиатуры, разговорные/жаргонные пометы и стоп-слова.',
+    aboutRuLic: 'Данные русского словаря распространяются по лицензии Creative Commons Attribution-ShareAlike 3.0 Unported (CC BY-SA 3.0). Файл dictionary.txt и производные от него — на тех же условиях.',
+    back: '← Назад', setupTitle: 'Настрой гонку', startRace: '🏁 Начать гонку',
+    onlineTitle: '🌐 Онлайн · 2 игрока', quickMatch: '🎲 Случайная игра', or: '— или —',
+    createRoom: '➕ Создать игру', joinRoom: '🔑 Войти по коду', codePlaceholder: 'КОД', nickPlaceholder: 'Ваш ник (A–Z)',
+    roomCodeLabel: 'Код комнаты — назови сопернику:',
+    dontPeek: 'Другие — не смотрите!', tapScreen: '👆 нажмите на экран',
+    ok: '✓ OK', clear: '✕ Сброс', removeLetter: 'Удалить букву', judgeTitle: '⚖️ Карточка судьи', judgeDesc: 'Выбери игрока — заберёшь у него очки',
+    playAgain: '🔄 Играть снова', toMenu: '🏠 В меню', botSub: 'подбирает слова', diceRoll: 'Бросок кубика',
+    use: 'Использовать', skip: 'Пропустить', pauseTitle: '⏸️ Пауза',
+    loading: 'Загрузка словаря…', dictLoaded: 'Словарь загружен', dictFail: 'Словарь не загружен. Перезапустите приложение.',
+    startTurn: 'Начать ход', oppTurn: '⏳ Ход соперника…', turn: 'Ход',
+    oppReconnecting: (s) => `🔴 не в сети · ${s}с`,
+    waitingOpponent: 'Ждём соперника…', connecting: 'Подключаемся к комнате…', waitingHost: 'Ждём старта от хоста…', searching: 'Ищем соперника…',
+    enterCode: 'Введи 6-значный код.', noConnection: 'Нет подключения к серверу. Проверь интернет.', connError: 'Ошибка соединения. Попробуй снова.',
+    badNick: 'Недопустимый ник — выбери другое имя.',
+    words: 'Слова', opponent: 'Соперник', blindDefault: 'Нажмите чтобы начать',
+    canMake: (n) => `Можно составить ${n}`, couldWords: 'Можно было составить:', botWords: 'Робот составил:',
+    errMin2: 'Минимум 2 буквы', errOriginal: 'Нельзя использовать исходное слово', errDup: 'Это слово уже использовано', errNotInDict: 'Слова нет в словаре',
+    watching: '👀 наблюдаете за ходом соперника', molodets: 'Молодец!', tokenMoving: 'Фишка движется…',
+    racerName: 'Гонщик', judgeName: 'Судья',
+    you: '👤 Ты', addPlayer: '+ добавить игрока', bot: '🤖 Бот', human: '👤 Человек',
+    removePlayer: 'Убрать игрока', pickColor: 'Сменить цвет фишки', dupColors: '⚠️ У игроков должны быть разные цвета', badName: '⚠️ Недопустимое имя — убери грубое слово',
+    lvlEasy: 'Лёгкий', lvlNormal: 'Средний', lvlHard: 'Сложный',
+    winner: 'Победитель', wonRace: 'победил в гонке!', leadingOver: 'лидирует — партия завершена',
+    finishToast: (name, n) => `🏁 ${name} финишировал — ${n} место!`, botsRetire: '🤖 Роботы сходят с трассы…',
+    draw: 'Ничья!', drawLabel: (names) => `${names} — поделили первое место`,
+    pauseResume: '▶️ Продолжить', pauseEnd: '🏁 Закончить партию', pauseExit: '🚪 Выход в меню', pauseLeaveOnline: '🚪 Выйти из онлайн-игры',
+    reportLeave: '🚩 Пожаловаться и выйти', reportDone: 'Жалоба отправлена. Вы вышли из игры.',
+    dcText: 'Соперник отключился', dcSub: 'Вы победили! 🏆', noSave: 'Нет сохранённой партии',
+    connLostText: 'Связь потеряна', connLostSub: 'Партия не закрыта — можно переподключиться',
+    reconnect: '🔄 Переподключиться', reconnecting: 'Переподключаемся…', reconnectFail: 'Не удалось переподключиться',
+    oppBadgeOn: '🟢 Соперник в сети', oppBadgeOff: '🔴 Соперник не в сети',
+    racerCardTitle: 'Карточка гонщика', judgeCardTitle: 'Карточка судьи', useRacer: '🏎️ Использовать', useJudge: '⚖️ Выбрать жертву',
+    diceMake: (n) => `Составить ${n} ${wordNoun(n)}!`,
+    getReady: (name, color) => `<span style="color:${color}">${name}</span>,<br>приготовься!`,
+    fwd: (n) => `+${n} ${cellNoun(n)} вперёд`, backN: (n) => `Остаёшься на месте`,
+    great: (name) => `✅ Отлично, ${name}!`, timeUp: (n) => `⏰ Время вышло`,
+    could: (list) => `Можно было: ${list}`,
+    botDid: (name) => `🤖 ${name} справился!`, botFail: (name) => `🤖 ${name} не справился`,
+    botThinking: (name) => `${name} думает…`,
+    racerGo: (name) => `🏎️ ${name ? name + ' — ' : ''}Гонщик!`, racerFwd: (n) => `Вперёд на ${n} ${cellNoun(n)}!`,
+    racerDesc: (n) => `Вперёд на ${n} ${cellNoun(n)} — без задания!`, judgeCardDesc: (n) => `Забрать ${n} ${pointNoun(n)} у любого соперника`,
+    gotCard: (label) => `Получена карточка: ${label}`,
+    oppUsed: (icon, name) => `${icon} Соперник использовал: ${name}`,
+    judgeRow: (name, score) => `${name} — ${score} ${pointNoun(score)}`,
+    judgePunished: (name) => `⚖️ ${name} наказан!`, judgeResult: (amt, loss, name) => `+${amt} тебе · -${loss} у ${name}`,
+    contArrow: (t) => t ? `Продолжить → (${t})` : 'Продолжить →',
+    winChip: (medal, name, score) => `${medal} ${name}: ${score}`,
+    pitToast: '⏩ Питстоп — очки в конце!', fwdToast: '🟢 Рывок вперёд!', backToast: '🔴 Откат назад!',
+    pitDone: (n) => `🏁 Питстоп пройден +${n}!`,
+    switchToRacer: '↔ 🏎️ Гонщик', switchToJudge: '↔ ⚖️ Судья',
+    cardInHand: 'Карта в руке — разыграется при «Начать ход»',
+    judgeNoVictims: 'Не у кого отбирать очки — у соперников 0',
+  },
+  en: {
+    subtitle: 'Word Race', play: '🏁 Play', online: '🌐 Online', continueGame: '▶️ Continue game', continueOnline: '▶️ Continue online game',
+    aboutBtn: 'ℹ️ About', aboutTitle: 'About', aboutAuthor: 'Author', aboutAuthorName: 'Luka Markov',
+    aboutRulesTitle: 'Rules',
+    aboutRulesGoal: '🏁 Goal — be the first to reach the finish (cell 50).',
+    aboutRulesTurn: '🎲 On your turn you roll the die (1–6) — that many words must be made from the letters of the card-word within 60 seconds.',
+    aboutRulesMove: '✅ Made it — move forward by the number of words rolled. ❌ Failed — you stay put.',
+    aboutRulesCells: 'The board has special cells: 🟢 boost forward, 🔴 slide back, ⏩ pit stop — a detour (10 cells for just +5).',
+    aboutRulesCards: 'Cards drop now and then: 🏎️ Racer — dash forward with no task; ⚖️ Judge — take points from an opponent.',
+    aboutRulesPlayers: '👥 Play with 1–4 players against bots, or 1-on-1 online.',
+    aboutEnTitle: 'English dictionary',
+    aboutEnSrc: 'Derived from Princeton WordNet 3.0 via NLTK. Filtered to 2–15 letters.',
+    aboutEnLic: 'WordNet® is a registered tradename. Copyright © Princeton University. Used under the WordNet License. This game is not affiliated with or endorsed by Princeton University.',
+    aboutRuTitle: 'Russian dictionary',
+    aboutRuSrc: 'Based on OpenCorpora data obtained via pymorphy3-dicts-ru 2.4.417150.4580142. Modified: filtered nouns, proper names, abbreviations, colloquial/slang tags and stop-words.',
+    aboutRuLic: 'The Russian dictionary data is distributed under the Creative Commons Attribution-ShareAlike 3.0 Unported license (CC BY-SA 3.0). The dictionary.txt file and its derivatives are under the same terms.',
+    back: '← Back', setupTitle: 'Set up the race', startRace: '🏁 Start race',
+    onlineTitle: '🌐 Online · 2 players', quickMatch: '🎲 Random match', or: '— or —',
+    createRoom: '➕ Create game', joinRoom: '🔑 Join by code', codePlaceholder: 'CODE', nickPlaceholder: 'Your nickname (A–Z)',
+    roomCodeLabel: 'Room code — tell your opponent:',
+    dontPeek: "Others — don't peek!", tapScreen: '👆 tap the screen',
+    ok: '✓ OK', clear: '✕ Clear', removeLetter: 'Remove letter', judgeTitle: '⚖️ Judge card', judgeDesc: 'Choose a player — steal their points',
+    playAgain: '🔄 Play again', toMenu: '🏠 Menu', botSub: 'finding words', diceRoll: 'Dice roll',
+    use: 'Use', skip: 'Skip', pauseTitle: '⏸️ Pause',
+    loading: 'Loading dictionary…', dictLoaded: 'Dictionary loaded', dictFail: 'Dictionary not loaded. Restart the app.',
+    startTurn: 'Start turn', oppTurn: "⏳ Opponent's turn…", turn: 'Turn',
+    oppReconnecting: (s) => `🔴 offline · ${s}s`,
+    waitingOpponent: 'Waiting for opponent…', connecting: 'Connecting to room…', waitingHost: 'Waiting for host…', searching: 'Searching for opponent…',
+    enterCode: 'Enter a 6-character code.', noConnection: 'No server connection. Check your internet.', connError: 'Connection error. Try again.',
+    badNick: 'Nickname not allowed — pick another name.',
+    words: 'Words', opponent: 'Opponent', blindDefault: 'Tap to start',
+    canMake: (n) => `Can make ${n}`, couldWords: 'You could make:', botWords: 'Robot made:',
+    errMin2: 'At least 2 letters', errOriginal: "Can't use the original word", errDup: 'Word already used', errNotInDict: 'Not in the dictionary',
+    watching: "👀 watching opponent's turn", molodets: 'Nice!', tokenMoving: 'Token moving…',
+    racerName: 'Racer', judgeName: 'Judge',
+    you: '👤 You', addPlayer: '+ add player', bot: '🤖 Bot', human: '👤 Human',
+    removePlayer: 'Remove player', pickColor: 'Change token color', dupColors: '⚠️ Players must have different colors', badName: '⚠️ Name not allowed — remove the bad word',
+    lvlEasy: 'Easy', lvlNormal: 'Medium', lvlHard: 'Hard',
+    winner: 'Winner', wonRace: 'won the race!', leadingOver: 'leading — game over',
+    finishToast: (name, n) => `🏁 ${name} finished — place ${n}!`, botsRetire: '🤖 Bots retire from the race…',
+    draw: 'Draw!', drawLabel: (names) => `${names} — tied for first place`,
+    pauseResume: '▶️ Resume', pauseEnd: '🏁 End game', pauseExit: '🚪 Exit to menu', pauseLeaveOnline: '🚪 Leave online game',
+    reportLeave: '🚩 Report & leave', reportDone: 'Reported. You left the game.',
+    dcText: 'Opponent disconnected', dcSub: 'You win! 🏆', noSave: 'No saved game',
+    connLostText: 'Connection lost', connLostSub: 'Game still open — you can reconnect',
+    reconnect: '🔄 Reconnect', reconnecting: 'Reconnecting…', reconnectFail: 'Reconnect failed',
+    oppBadgeOn: '🟢 Opponent online', oppBadgeOff: '🔴 Opponent offline',
+    racerCardTitle: 'Racer card', judgeCardTitle: 'Judge card', useRacer: '🏎️ Use', useJudge: '⚖️ Choose victim',
+    diceMake: (n) => `Make ${n} ${wordNoun(n)}!`,
+    getReady: (name, color) => `<span style="color:${color}">${name}</span>,<br>get ready!`,
+    fwd: (n) => `+${n} ${cellNoun(n)} forward`, backN: (n) => `You stay in place`,
+    great: (name) => `✅ Great, ${name}!`, timeUp: (n) => `⏰ Time's up`,
+    could: (list) => `You could: ${list}`,
+    botDid: (name) => `🤖 ${name} made it!`, botFail: (name) => `🤖 ${name} failed`,
+    botThinking: (name) => `${name} is thinking…`,
+    racerGo: (name) => `🏎️ ${name ? name + ' — ' : ''}Racer!`, racerFwd: (n) => `Move ${n} ${cellNoun(n)} forward!`,
+    racerDesc: (n) => `Move ${n} ${cellNoun(n)} forward — no task!`, judgeCardDesc: (n) => `Take ${n} ${pointNoun(n)} from any opponent`,
+    gotCard: (label) => `Got a card: ${label}`,
+    oppUsed: (icon, name) => `${icon} Opponent used: ${name}`,
+    judgeRow: (name, score) => `${name} — ${score} ${pointNoun(score)}`,
+    judgePunished: (name) => `⚖️ ${name} punished!`, judgeResult: (amt, loss, name) => `+${amt} to you · -${loss} to ${name}`,
+    contArrow: (t) => t ? `Continue → (${t})` : 'Continue →',
+    winChip: (medal, name, score) => `${medal} ${name}: ${score}`,
+    pitToast: '⏩ Pit stop — points at the end!', fwdToast: '🟢 Boost forward!', backToast: '🔴 Slide back!',
+    pitDone: (n) => `🏁 Pit stop done +${n}!`,
+    switchToRacer: '↔ 🏎️ Racer', switchToJudge: '↔ ⚖️ Judge',
+    cardInHand: 'Card in hand — plays on “Start turn”',
+    judgeNoVictims: 'No one to steal points from — opponents at 0',
+  },
+};
+
+function t(key, ...args) {
+  const tbl = I18N[currentLang] || I18N.ru;
+  let v = tbl[key];
+  if (v === undefined) v = I18N.ru[key];
+  if (v === undefined) return key;
+  return typeof v === 'function' ? v(...args) : v;
+}
+
+function applyStaticI18n() {
+  document.querySelectorAll('[data-i18n]').forEach(el => {
+    el.textContent = t(el.getAttribute('data-i18n'));
+  });
+  document.querySelectorAll('[data-i18n-ph]').forEach(el => {
+    el.setAttribute('placeholder', t(el.getAttribute('data-i18n-ph')));
+  });
+}
+
+function updateLangButton() {
+  const b = document.getElementById('btn-lang');
+  if (b) b.textContent = currentLang === 'ru' ? 'EN' : 'RU';
+}
+
+function setLang(lang) {
+  if (lang !== 'ru' && lang !== 'en') return;
+  currentLang = lang;
+  try { localStorage.setItem('vr_lang', lang); } catch (e) {}
+  parseDict(lang); // ленивый парсинг словаря выбранного языка
+  if (DICTS[lang] && DICTS[lang].length) dictionary = DICTS[lang];
+  applyStaticI18n();
+  updateOnlineTurnUI(); // кнопка хода зависит от онлайн-состояния — переустановим после applyStaticI18n
+  updateContinueButton(); // у кнопки «Продолжить» теперь динамический текст (онлайн/локально)
+  updateModeBadges();     // бейджи режима (слово/кубик) — на текущем языке
+  updateLangButton();
+}
+
+function toggleLang(e) {
+  if (e) e.stopPropagation();
+  setLang(currentLang === 'ru' ? 'en' : 'ru');
+}
+
+// ═══════════════════════════════════════════
+// ОНЛАЙН (Supabase Realtime — Broadcast + Presence)
+// Передаётся: очки, индекс хода, руки спецкарт, бросок кубика, ник, а также
+// буквы карточки и составленные слова текущего хода (живой просмотр у соперника).
+// ПРИВАТНЫЕ каналы vr-room-<КОД> с анонимной авторизацией Supabase Auth.
+// ═══════════════════════════════════════════
+const SUPA_URL = 'https://cxhpcmgtvuhxhqhjryth.supabase.co';
+const SUPA_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImN4aHBjbWd0dnVoeGhxaGpyeXRoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODA0ODMyNDMsImV4cCI6MjA5NjA1OTI0M30.o_nSHWRHJb1SU8JBE7p_154hLPwpt7yYo9uPdkArr-E';
+// Режим онлайна управляется ОДНИМ флагом ROOM_TOKEN_URL:
+//   ''  → ПУБЛИЧНЫЕ каналы, авторизация необязательна. Рабочий режим по умолчанию,
+//         НЕ требует настройки дашборда. Вход в комнату — по 6-значному крипто-коду.
+//   URL → СТРОГИЙ per-room режим: приватные каналы + токен от Edge Function room-token,
+//         RLS пускает только в свой топик. Требует деплоя функции, верного JWT Secret и
+//         политик policies_per_room.sql (см. store/SUPABASE_SETUP.md). Если что-то из
+//         этого не настроено — Realtime отвергнет подпись и онлайн сломается.
+const ROOM_TOKEN_URL = '';
+const PRIVATE_CHANNELS = ROOM_TOKEN_URL !== '';   // приватные каналы только в строгом режиме
+
+let sb = null;
+let lobbyChannel = null;
+let myUid = null;
+const online = { active: false, host: false, code: null, channel: null, myIdx: 0, started: false, matching: false, matchSent: false, myName: '', oppName: '', dcTimer: null, dcAt: 0, linked: false };
+
+// Считать ник из поля. Возвращает true, если ник пустой или приемлемый (4+),
+// false — если содержит мат/нецензурщину (тогда вход в онлайн блокируется).
+function readNick() {
+  const el = document.getElementById('online-nick-input');
+  const v = sanitizeName(el ? el.value : '');
+  if (v && window.Profanity && !Profanity.isClean(v)) {
+    online.myName = '';
+    return false;
+  }
+  online.myName = v;
+  try { if (v) localStorage.setItem('vr_nick', v); } catch (e) {}
+  return true;
+}
+
+// Применить ники к игрокам в онлайн-партии (моё имя + имя соперника, если известно).
+function applyOnlineNames() {
+  if (!online.active || !players.length) return;
+  const me = players[online.myIdx];
+  if (me) me.name = online.myName || colorName(me.id);
+  const opp = players[1 - online.myIdx];
+  if (opp) opp.name = online.oppName || colorName(opp.id);
+  renderScoreboard();
+  updateTurnLabel();
+}
+
+function ensureClient() {
+  if (sb) return sb;
+  if (!window.supabase || !window.supabase.createClient) return null;
+  sb = window.supabase.createClient(SUPA_URL, SUPA_KEY, { realtime: { params: { eventsPerSecond: 10 } } });
+  return sb;
+}
+
+// Анонимная авторизация Supabase Auth + установка токена для Realtime.
+// Нужна для ПРИВАТНЫХ каналов: без валидного JWT сервер отклонит подписку,
+// поэтому посторонний без сессии не сможет войти в комнату/слать сообщения.
+// ⚠️ Требует в дашборде Supabase: включённый Anonymous sign-in и RLS-политики
+// Realtime Authorization на realtime.messages (см. store/SUPABASE_SETUP.md).
+async function ensureAuth() {
+  if (!sb) return false;
+  try {
+    let res = await sb.auth.getSession();
+    let session = res && res.data ? res.data.session : null;
+    if (!session) {
+      const { error } = await sb.auth.signInAnonymously();
+      if (error) { console.warn('Supabase anon auth:', error.message); return false; }
+      res = await sb.auth.getSession();
+      session = res && res.data ? res.data.session : null;
+    }
+    if (session && sb.realtime && sb.realtime.setAuth) {
+      try { await sb.realtime.setAuth(session.access_token); } catch (e) {}
+    }
+    return !!session;
+  } catch (e) { console.warn('Supabase auth failed:', e); return false; }
+}
+
+// Авторизация под конкретный топик (комната/лобби).
+// Если задан ROOM_TOKEN_URL — берём у Edge Function токен, привязанный к топику
+// (строгий режим H1). Иначе — анонимная сессия (текущее поведение).
+async function channelAuth(topic) {
+  if (!sb) return false;
+  if (ROOM_TOKEN_URL) {
+    try {
+      const r = await fetch(ROOM_TOKEN_URL, {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ topic })
+      });
+      const j = await r.json().catch(() => null);
+      if (j && j.token && sb.realtime && sb.realtime.setAuth) {
+        await sb.realtime.setAuth(j.token);
+        return true;
+      }
+    } catch (e) { console.warn('room-token failed:', e); }
+    return false; // URL задан, но токен не получен — в строгом режиме не пускаем
+  }
+  // Permissive/публичные каналы: авторизация необязательна. Пробуем анонимную
+  // сессию best-effort, но НЕ блокируем онлайн, если она недоступна.
+  try { await ensureAuth(); } catch (e) {}
+  return true;
+}
+
+function genCode() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // без похожих 0/O/1/I
+  // Криптостойкая случайность + 6 символов (≈10^9 вариантов) — комнату не подобрать.
+  let c = '';
+  const buf = new Uint32Array(6);
+  (self.crypto || window.crypto).getRandomValues(buf);
+  for (let i = 0; i < 6; i++) c += chars[buf[i] % chars.length];
+  return c;
+}
+
+function openOnline() {
+  document.getElementById('online-choice').style.display = 'flex';
+  document.getElementById('online-wait').style.display = 'none';
+  document.getElementById('online-error').textContent = '';
+  document.getElementById('online-code-input').value = '';
+  online.oppName = '';
+  const nickEl = document.getElementById('online-nick-input');
+  if (nickEl && !nickEl.value) {
+    try { nickEl.value = localStorage.getItem('vr_nick') || ''; } catch (e) {}
+  }
+  showScreen('screen-online');
+}
+
+function onlineError(msg) { document.getElementById('online-error').textContent = msg; }
+
+function createRoom() {
+  if (!ensureClient()) return onlineError(t('noConnection'));
+  if (!readNick()) return onlineError(t('badNick'));
+  online.host = true; online.myIdx = 0;
+  connectRoom(genCode());
+}
+
+function joinRoom() {
+  const code = document.getElementById('online-code-input').value.trim().toUpperCase().replace(/[^A-Z2-9]/g, '');
+  if (code.length !== 6) return onlineError(t('enterCode'));
+  if (!ensureClient()) return onlineError(t('noConnection'));
+  if (!readNick()) return onlineError(t('badNick'));
+  online.host = false; online.myIdx = 1;
+  connectRoom(code);
+}
+
+// Новый supabase-js возвращает УЖЕ существующий канал с тем же topic. Если старый
+// ещё подписан (прошлая попытка, removeChannel не успел, двойной клик) — .on() падает
+// «cannot add callbacks after subscribe()». Поэтому сначала дожидаемся удаления старого.
+async function freshChannel(name, opts) {
+  const topic = 'realtime:' + name;
+  const old = sb.getChannels().filter(ch => ch.topic === topic);
+  for (const ch of old) {
+    try { await sb.removeChannel(ch); } catch (e) {}
+    // unsubscribe мог не ответить 'ok' (таймаут) — тогда канал остался в списке, выкидываем вручную
+    if (sb.getChannels().includes(ch)) { try { ch.teardown(); sb.realtime._remove(ch); } catch (e) {} }
+  }
+  return sb.channel(name, opts);
+}
+
+// ── Случайная игра (подбор через общий лобби-канал) ──
+let quickMatchBusy = false;
+async function quickMatch() {
+  if (quickMatchBusy || online.matching) return; // защита от двойного клика
+  quickMatchBusy = true;
+  try { await quickMatchInner(); } finally { quickMatchBusy = false; }
+}
+
+async function quickMatchInner() {
+  if (!ensureClient()) return onlineError(t('noConnection'));
+  if (!readNick()) return onlineError(t('badNick'));
+  if (!await channelAuth('vr-lobby')) return onlineError(t('noConnection'));
+  myUid = Math.random().toString(36).slice(2, 10);
+  online.active = true; online.matching = true; online.matchSent = false;
+  document.getElementById('online-choice').style.display = 'none';
+  document.getElementById('online-wait').style.display = 'flex';
+  document.getElementById('online-room-code').textContent = '🔍';
+  document.getElementById('online-status').textContent = t('searching');
+
+  const lobby = await freshChannel('vr-lobby', {
+    config: { private: PRIVATE_CHANNELS, presence: { key: myUid }, broadcast: { self: true } }
+  });
+  lobbyChannel = lobby;
+
+  lobby.on('broadcast', { event: 'match' }, ({ payload }) => {
+    if (!online.matching) return;
+    if (payload.host === myUid || payload.guest === myUid) {
+      const iAmHost = payload.host === myUid;
+      online.matching = false;
+      cleanupLobby();
+      online.host = iAmHost; online.myIdx = iAmHost ? 0 : 1;
+      connectRoom(payload.code);
+    }
+  });
+
+  lobby.on('presence', { event: 'sync' }, () => {
+    if (!online.matching || online.matchSent) return;
+    const state = lobby.presenceState();
+    const list = Object.keys(state)
+      .map(k => ({ uid: k, ts: (state[k][0] && state[k][0].ts) || 0 }))
+      .sort((a, b) => a.ts - b.ts || (a.uid < b.uid ? -1 : 1));
+    if (list.length >= 2 && list[0].uid === myUid) {
+      online.matchSent = true;
+      lobby.send({ type: 'broadcast', event: 'match',
+        payload: { host: list[0].uid, guest: list[1].uid, code: genCode() } });
+    }
+  });
+
+  lobby.subscribe(status => {
+    if (status === 'SUBSCRIBED') lobby.track({ ts: Date.now() });
+    else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') onlineBackToChoice(t('connError'));
+  });
+}
+
+function cleanupLobby() {
+  if (lobbyChannel) { try { sb.removeChannel(lobbyChannel); } catch (e) {} lobbyChannel = null; }
+}
+
+// resume=true — переподключение к уже идущей партии: не сбрасываем started,
+// не возвращаемся на экран ожидания, а доигрываем с текущего состояния.
+async function connectRoom(code, resume) {
+  if (!await channelAuth('vr-room-' + code)) { onlineBackToChoice(t('connError')); return; }
+  online.active = true; online.code = code; online.linked = false;
+  if (!resume) online.started = false;
+  if (!resume) {
+    document.getElementById('online-choice').style.display = 'none';
+    document.getElementById('online-wait').style.display = 'flex';
+    document.getElementById('online-room-code').textContent = code;
+    document.getElementById('online-status').textContent = online.host ? t('waitingOpponent') : t('connecting');
+  }
+
+  const channel = await freshChannel('vr-room-' + code, {
+    config: { private: PRIVATE_CHANNELS, broadcast: { self: false }, presence: { key: online.host ? 'host' : 'guest' } }
+  });
+  online.channel = channel;
+
+  channel.on('broadcast', { event: 'msg' }, ({ payload }) => handleNetMsg(payload));
+
+  channel.on('presence', { event: 'sync' }, () => {
+    const state = channel.presenceState();
+    const keys = Object.keys(state);
+    const both = keys.includes('host') && keys.includes('guest');
+    if (!both) return;
+    const wasLinked = online.linked;
+    online.linked = true;
+    cancelDcTimer();
+    hideDisconnect();              // связь восстановлена — убираем оверлей обрыва
+    updateOppStatus(true);
+    netSend({ t: 'nick', name: online.myName });
+    if (online.host && !online.started) {
+      online.started = true;
+      netSend({ t: 'start' });
+      beginOnline();
+    } else if (online.started && !wasLinked && online.host) {
+      // Соперник (пере)подключился к идущей партии — хост шлёт актуальное
+      // состояние, чтобы обе стороны сошлись после обрыва.
+      netSend({ t: 'sync', scores: players.map(p => p.score), cur: currentPlayerIdx, hands: serializeHands(), tus: turnsUntilSpecial });
+    }
+  });
+
+  channel.on('presence', { event: 'leave' }, () => {
+    online.linked = false;
+    updateOppStatus(false);
+    // Не выкидываем сразу: даём сопернику минуту на переподключение.
+    if (online.started && !gameOver) startDcTimer();
+  });
+
+  channel.subscribe(status => {
+    if (status === 'SUBSCRIBED') {
+      channel.track({ role: online.host ? 'host' : 'guest', at: Date.now() });
+      if (!resume && !online.host) document.getElementById('online-status').textContent = t('waitingHost');
+    } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+      // Обрыв уже идущей партии — не выкидываем в лобби, предлагаем переподключиться.
+      if (online.started && !gameOver) { online.linked = false; showDisconnect('connLost'); }
+      else onlineBackToChoice(t('connError'));
+    }
+  });
+}
+
+function onlineBackToChoice(msg) {
+  if (online.channel) { try { sb.removeChannel(online.channel); } catch (e) {} online.channel = null; }
+  cleanupLobby();
+  online.active = false; online.started = false; online.matching = false; online.matchSent = false;
+  document.getElementById('online-wait').style.display = 'none';
+  document.getElementById('online-choice').style.display = 'flex';
+  onlineError(msg || '');
+}
+
+function netSend(payload) {
+  if (online.channel) online.channel.send({ type: 'broadcast', event: 'msg', payload });
+}
+
+function beginOnline() {
+  const blue  = { ...PLAYERS_CONFIG[0], isBot: false };
+  const green = { ...PLAYERS_CONFIG[1], isBot: false };
+  startGame(2, [blue, green]);          // сбросит gameOver, currentPlayerIdx=0, колоду, фишки
+  applyOnlineNames();                    // мой ник + ник соперника (если уже получен)
+  netSend({ t: 'nick', name: online.myName }); // на случай если соперник не успел получить ник до старта
+  updateOnlineTurnUI();
+  updateOppStatus(true);
+  saveOnlineSession();
+}
+
+function isMyTurn() {
+  return online.active ? (currentPlayerIdx === online.myIdx) : true;
+}
+
+function serializeHands() {
+  return players.map(p => (p.specialCards || []).map(c => c.type));
+}
+
+function applyHands(hands) {
+  if (!Array.isArray(hands)) return;
+  hands.forEach((arr, i) => {
+    if (!players[i]) return;
+    // Жёсткая валидация: только известные типы спецкарт, не более 4 в руке.
+    const list = Array.isArray(arr) ? arr : [];
+    players[i].specialCards = list
+      .filter(type => SPECIAL_DEF[type])
+      .slice(0, 4)
+      .map(type => ({ ...SPECIAL_DEF[type] }));
+  });
+  renderScoreboard();
+  renderSpecialCards();
+}
+
+function updateOnlineTurnUI() {
+  const btn = document.getElementById('btn-play-turn');
+  if (!online.active) { btn.textContent = t('startTurn'); return; }
+  if (isMyTurn()) {
+    btn.disabled = false;
+    btn.textContent = t('startTurn');
+  } else {
+    btn.disabled = true;
+    btn.textContent = t('oppTurn');
+  }
+}
+
+// Бейдж на экране слова и у кубика — СТАТУС СОПЕРНИКА (🟢 в сети / 🔴 не в сети).
+// Только в онлайне; в локальной игре соперника-по-сети нет, поэтому бейдж скрыт.
+function updateModeBadges() {
+  const show = !!online.active;
+  const cls  = online.linked ? 'online' : 'dc';
+  const txt  = online.linked ? t('oppBadgeOn') : t('oppBadgeOff');
+  ['task-mode-badge', 'dice-mode-badge'].forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.style.display = show ? '' : 'none';
+    el.className = 'mode-badge ' + cls;
+    el.textContent = txt;
+  });
+}
+
+function updateOppStatus(isOnline, secsLeft) {
+  const el = document.getElementById('opp-status');
+  if (!el) return;
+  if (!online.active) { el.textContent = ''; el.className = ''; return; }
+  if (!isOnline && secsLeft != null) {
+    el.textContent = t('oppReconnecting', secsLeft);
+  } else {
+    el.textContent = isOnline ? t('oppBadgeOn') : t('oppBadgeOff');
+  }
+  el.className = isOnline ? 'opp-on' : 'opp-off';
+  updateModeBadges();   // бейдж слова/кубика тоже отражает статус соперника
+}
+
+function handleNetMsg(m) {
+  if (!online.active) return;
+  switch (m.t) {
+    case 'start':
+      if (!online.host && !online.started) { online.started = true; beginOnline(); }
+      break;
+    case 'nick': {
+      // Ник соперника: санитайз + фильтр мата. Недопустимый → пусто (покажется цвет).
+      const nk = sanitizeName(m.name);
+      online.oppName = (window.Profanity && !Profanity.isClean(nk)) ? '' : nk;
+      applyOnlineNames();
+      break;
+    }
+    case 'result':
+      // Пассивный игрок: показать результат хода соперника (только чтение)
+      showOpponentResult(m.success, m.title, m.sub);
+      break;
+    case 'sync':
+      applySync(m.scores, m.cur, m.hands, m.tus, m.move);
+      break;
+    case 'win':
+      applyWin(m.scores);
+      break;
+    case 'hands':
+      applyHands(m.hands);
+      break;
+    case 'usecard':
+      applyHands(m.hands);
+      showToast(t('oppUsed', SPECIAL_DEF[m.card] ? SPECIAL_DEF[m.card].icon : '🃏', m.card === 'racer' ? t('racerName') : t('judgeName')), 2600);
+      SFX.card();
+      break;
+    case 'dice': {
+      // Значение от соперника — приводим к целому 1..6.
+      const v = Math.max(1, Math.min(6, Math.round(Number(m.v)) || 1));
+      rollDice(v); // показать кубик с тем же значением
+      break;
+    }
+    case 'spect':
+      applySpect(m); // живой просмотр задания соперника
+      break;
+  }
+}
+
+// Текст от соперника: режем длину, фильтруем мат (Apple 1.2). Пусто → дефолт.
+function safeOppText(s, max) {
+  const v = String(s == null ? '' : s).replace(/[<>]/g, '').slice(0, max || 60);
+  return (window.Profanity && !Profanity.isClean(v)) ? '' : v;
+}
+
+function showOpponentResult(success, title, sub) {
+  if (success) SFX.success(); else SFX.fail();
+  const emoji = document.getElementById('result-emoji');
+  emoji.textContent = success ? '✅' : '❌';
+  emoji.style.animation = 'none'; void emoji.offsetHeight; emoji.style.animation = '';
+  document.getElementById('result-text').textContent = safeOppText(title, 60) || t('opponent');
+  document.getElementById('result-sub').textContent = safeOppText(sub, 60);
+  document.getElementById('btn-continue').style.display = 'none'; // пассивный не жмёт
+  showScreen('screen-result');
+}
+
+// Активный игрок транслирует состояние своего задания, пассивный смотрит вживую
+function broadcastSpect() {
+  if (!(online.active && online.started && isMyTurn())) return;
+  netSend({
+    t: 'spect',
+    card: currentCard,
+    needed: wordsNeeded,
+    typed: taskTyped.map(t => t.ch).join(''),
+    used: taskCurrentLetters.map(l => l.used),
+    found: taskWordsFound.slice(),
+    time: taskTimeLeft
+  });
+}
+
+function applySpect(m) {
+  updateModeBadges();
+  // Данные соперника недоверенные: чистим и ревалидируем перед показом (Apple 1.2).
+  const letterRe = /[^a-zA-Zа-яёА-ЯЁ]/g;
+  let card = String(m.card || '').replace(letterRe, '').slice(0, 24);
+  if (window.Profanity && !Profanity.isClean(card)) card = '';
+  // Найденные слова — только реальные слова из словаря (отсекает мат/мусор).
+  const found = (Array.isArray(m.found) ? m.found : [])
+    .filter(w => typeof w === 'string' && dictionary.includes(w.toLowerCase()))
+    .slice(0, 60);
+  let typed = String(m.typed || '').replace(letterRe, '').slice(0, card.length || 12);
+  if (window.Profanity && !Profanity.isClean(typed)) typed = '';
+  const needed = Math.max(0, Math.min(6, Math.round(Number(m.needed)) || 0));
+  const time = Math.max(0, Math.min(TASK_TIME, Math.round(Number(m.time)) || 0));
+
+  document.getElementById('task-source-word').textContent = card.toUpperCase();
+  const c = document.getElementById('task-letters');
+  c.innerHTML = '';
+  card.split('').forEach((ch, idx) => {
+    const btn = document.createElement('button');
+    btn.className = 'letter-btn' + (m.used && m.used[idx] ? ' used' : '');
+    btn.textContent = ch.toUpperCase();
+    btn.disabled = true;
+    c.appendChild(btn);
+  });
+  document.getElementById('task-word-display').textContent = typed ? typed.toUpperCase() : '_ _ _';
+  document.getElementById('task-counter').textContent = `${t('opponent')}: ${found.length}/${needed}`;
+  const timerEl = document.getElementById('task-timer');
+  timerEl.textContent = `${time}⏰`;
+  timerEl.className = (time <= 10 ? 'panic' : '');
+  // Перерисовываем список найденных слов ТОЛЬКО при реальном изменении —
+  // иначе на каждый тик/нажатие соперника теги пересоздаются и мигает анимация.
+  const uw = document.getElementById('task-used-words');
+  const sig = card + '::' + found.join('|');
+  if (sig !== _spectFoundSig) {
+    _spectFoundSig = sig;
+    uw.innerHTML = '';
+    found.forEach(w => { const sp = document.createElement('span'); sp.className = 'used-word-tag'; sp.textContent = w; uw.appendChild(sp); });
+  }
+  document.getElementById('task-actions').style.display = 'none';
+  document.getElementById('task-error').textContent = t('watching');
+  if (activeScreen !== 'screen-task') showScreen('screen-task');
+}
+
+// Основной ход активного игрока этого хода — чтобы соперник увидел РЕАЛЬНОЕ
+// движение (со стрелками/питстопом), а не телепорт на итоговую клетку.
+// { idx, steps, dir }; сбрасывается после отправки sync.
+let lastMoveSync = null;
+
+// ── Валидация недоверенных данных из сети ──
+// Соперник может прислать что угодно: приводим к целым в диапазоне [0..WIN_SCORE],
+// чтобы нельзя было сломать игру или вызвать огромные/бесконечные анимации.
+function safeScore(v) {
+  const n = Math.round(Number(v));
+  if (!Number.isFinite(n)) return 0;
+  return Math.max(0, Math.min(WIN_SCORE, n));
+}
+function safeScores(arr) {
+  if (!Array.isArray(arr)) return players.map(p => p.score);
+  return players.map((p, i) => safeScore(arr[i]));
+}
+function safeIdx(i) {
+  const n = Math.round(Number(i));
+  return (Number.isFinite(n) && n >= 0 && n < players.length) ? n : currentPlayerIdx;
+}
+function safeMove(move) {
+  if (!move || typeof move !== 'object') return null;
+  const idx = Math.round(Number(move.idx));
+  const steps = Math.round(Number(move.steps));
+  const dir = Number(move.dir) > 0 ? 1 : -1;
+  if (!Number.isFinite(idx) || idx < 0 || idx >= players.length) return null;
+  if (!Number.isFinite(steps) || steps < 0 || steps > WIN_SCORE) return null;
+  return { idx, steps, dir };
+}
+
+async function applySync(scoresRaw, curRaw, hands, tus, moveRaw) {
+  showScreen('screen-game');
+  const scores = safeScores(scoresRaw);
+  const move = safeMove(moveRaw);
+  // Сначала пошагово воспроизводим ход активного игрока — с заходом на стрелку
+  // и отскоком (applySpecial=true). Соперник видит то же, что и сам игрок.
+  if (move && players[move.idx]) {
+    await moveToken(players[move.idx], move.steps, move.dir, true);
+  }
+  // Прочие изменения счёта (напр. жертва Судьи) — простым доездом без спецклеток.
+  // Ждём завершения каждой анимации (по очереди), чтобы UI не «прыгал» вперёд состояния.
+  for (let i = 0; i < players.length; i++) {
+    const delta = scores[i] - players[i].score;
+    if (delta !== 0) await moveToken(players[i], Math.abs(delta), delta > 0 ? 1 : -1, false);
+  }
+  currentPlayerIdx = safeIdx(curRaw);
+  // Счётчик спецкарт ведётся общий: принимаем значение от активного игрока,
+  // чтобы спецкарта выпадала раз в 5–10 ОБЩИХ ходов, а не у каждого по отдельности.
+  if (Number.isFinite(Number(tus))) turnsUntilSpecial = Math.max(0, Math.round(Number(tus)));
+  if (hands) applyHands(hands);   // валидируется внутри
+  renderScoreboard(); updateTurnLabel(); renderSpecialCards();
+  updateOnlineTurnUI();
+  saveOnlineSession();
+}
+
+async function applyWin(scoresRaw) {
+  showScreen('screen-game');
+  const scores = safeScores(scoresRaw);
+  // Доводим фишки до финального счёта и только потом объявляем победу.
+  for (let i = 0; i < players.length; i++) {
+    const delta = scores[i] - players[i].score;
+    if (delta !== 0) await moveToken(players[i], Math.abs(delta), delta > 0 ? 1 : -1);
+  }
+  checkWin();
+}
+
+// ── Тайм-аут разрыва связи: соперник «вышел» только если не вернулся за минуту ──
+const DC_GRACE_MS = 60000;
+function startDcTimer() {
+  if (online.dcTimer) return;            // уже идёт отсчёт
+  online.dcAt = Date.now();
+  online.dcTimer = setInterval(() => {
+    if (!online.active || gameOver) { cancelDcTimer(); return; }
+    const left = Math.ceil((DC_GRACE_MS - (Date.now() - online.dcAt)) / 1000);
+    if (left <= 0) { cancelDcTimer(); opponentLeft(); return; }
+    updateOppStatus(false, left);        // показываем обратный отсчёт
+  }, 1000);
+  updateOppStatus(false, 60);
+}
+function cancelDcTimer() {
+  if (online.dcTimer) { clearInterval(online.dcTimer); online.dcTimer = null; }
+  online.dcAt = 0;
+}
+
+// mode: 'left' — соперник так и не вернулся за льготную минуту (засчитываем победу);
+//       'connLost' — оборвалась наша связь, партия цела, предлагаем переподключиться.
+function showDisconnect(mode) {
+  cancelDcTimer();
+  const isLost = mode === 'connLost';
+  document.getElementById('dc-emoji').textContent = isLost ? '📡' : '🔌';
+  document.getElementById('dc-text').textContent = isLost ? t('connLostText') : t('dcText');
+  document.getElementById('dc-sub').textContent  = isLost ? t('connLostSub')  : t('dcSub');
+  // Переподключиться можно, пока партия не помечена завершённой и известен код комнаты.
+  const canReconnect = !!online.code && !gameOver;
+  document.getElementById('dc-reconnect').style.display = canReconnect ? 'block' : 'none';
+  document.getElementById('overlay-disconnect').classList.add('show');
+  if (!isLost) SFX.win();
+}
+
+function hideDisconnect() {
+  document.getElementById('overlay-disconnect').classList.remove('show');
+}
+
+function opponentLeft() {
+  cancelDcTimer();
+  gameOver = true;            // соперник не вернулся — партия закрыта, переподключение недоступно
+  clearOnlineSession();
+  showDisconnect('left');
+}
+
+// Сбрасываем незавершённый ход при пере-входе/выходе из онлайна: глушим таймер
+// задания (иначе он «дотикает» и дёрнет finishTask поверх меню — экран зависал)
+// и забываем зависшие кубик/слово, чтобы после переподключения не показывались
+// чужие/старые «нужно N слов» и карточка. Активный игрок просто начнёт ход заново.
+function resetTurnState() {
+  stopTimer();
+  taskFinished = true;     // подстраховка: если таймер уже на колбэке — finishTask выйдет
+  currentCard = null;
+}
+
+// Переподключение к идущей партии после обрыва: пересобираем канал той же
+// комнаты и доигрываем с текущего состояния (память не сбрасываем).
+function reconnectOnline() {
+  if (!online.code) { leaveOnline(); return; }
+  if (!ensureClient()) { showToast(t('reconnectFail')); return; }
+  hideDisconnect();
+  cancelDcTimer();
+  resetTurnState();
+  gameOver = false;
+  showToast(t('reconnecting'));
+  if (online.channel) { try { sb.removeChannel(online.channel); } catch (e) {} online.channel = null; }
+  if (players.length) { showScreen('screen-game'); updateOnlineTurnUI(); }  // вернуть игровой экран и корректную кнопку хода
+  connectRoom(online.code, true);
+}
+
+function leaveOnline() {
+  cancelDcTimer();
+  resetTurnState();          // глушим таймер задания — иначе зависает при выходе с экрана слова
+  if (online.channel) { try { sb.removeChannel(online.channel); } catch (e) {} }
+  cleanupLobby();
+  online.active = false; online.host = false; online.started = false; online.channel = null; online.code = null;
+  online.matching = false; online.matchSent = false; online.linked = false;
+  clearOnlineSession();      // явный выход из онлайна — сохранёнку стираем
+  document.getElementById('overlay-disconnect').classList.remove('show');
+  showScreen('screen-menu');
+  updateContinueButton();
+}
+
+// Пожаловаться на соперника и выйти (Apple Guideline 1.2 — UGC).
+// Сообщаем сопернику флаг (для логов/будущего серверного учёта) и покидаем матч.
+function reportAndLeave() {
+  try { if (online.active) netSend({ t: 'report', who: online.myIdx }); } catch (e) {}
+  showToast(t('reportDone'), 2600);
+  leaveOnline();
+}
+
+// ═══════════════════════════════════════════
+// ПАУЗА-МЕНЮ
+// ═══════════════════════════════════════════
+function openPause() {
+  const box = document.getElementById('pause-buttons');
+  box.innerHTML = '';
+  const mk = (cls, label, fn) => {
+    const b = document.createElement('button');
+    b.className = 'pause-btn ' + cls; b.textContent = label; b.onclick = fn;
+    box.appendChild(b);
+  };
+  mk('resume', t('pauseResume'), closePause);
+  if (online.active) {
+    mk('report', t('reportLeave'), () => { closePause(); reportAndLeave(); });
+    mk('exit', t('pauseLeaveOnline'), () => { closePause(); leaveOnline(); });
+  } else {
+    mk('end', t('pauseEnd'), () => { closePause(); endMatch(); });
+    mk('exit', t('pauseExit'), () => { closePause(); exitToMenu(); });
+  }
+  document.getElementById('overlay-pause').classList.add('show');
+}
+function closePause() { document.getElementById('overlay-pause').classList.remove('show'); }
+
+// Выход в меню — партия сохраняется (доступна «Продолжить»)
+function exitToMenu() {
+  saveGame();
+  showScreen('screen-menu');
+  updateContinueButton();
+}
+
+// Закончить партию — стереть сохранение, показать итоговую таблицу.
+// Если лучший счёт делят 2+ игрока — ничья.
+function endMatch() {
+  clearSave();
+  gameOver = true;
+  stopTimer();
+  const sorted = [...players].sort((a, b) => ((a.place ?? 99) - (b.place ?? 99)) || (b.score - a.score));
+  const topScore = sorted[0].score;
+  // Уже финишировавший первым остаётся победителем при досрочном завершении.
+  const leaders = sorted[0].place === 1 ? [sorted[0]] : players.filter(p => p.score === topScore);
+  const nameEl = document.getElementById('win-winner-name');
+  const labelEl = document.getElementById('win-winner-label');
+
+  if (leaders.length > 1) {
+    // Ничья между лидерами.
+    document.getElementById('win-trophy').textContent = '🤝';
+    nameEl.textContent = t('draw');
+    nameEl.style.color = '#f0c040';
+    labelEl.textContent = t('drawLabel', leaders.map(p => p.name).join(' • '));
+  } else {
+    document.getElementById('win-trophy').textContent = '🏆';
+    nameEl.textContent = sorted[0].name;
+    nameEl.style.color = sorted[0].color;
+    labelEl.textContent = t('leadingOver');
+  }
+  renderWinStats();
+  showScreen('screen-win');
+}
+
+// ═══════════════════════════════════════════
+// 3D КУБИК
+// ═══════════════════════════════════════════
+function rollDice(forced) {
+  return new Promise(resolve => {
+    const overlay  = document.getElementById('overlay-dice');
+    const resultEl = document.getElementById('dice-result-text');
+    const result   = forced || (Math.floor(Math.random() * 6) + 1);
+
+    resultEl.className  = '';
+    resultEl.textContent = '';
+    updateModeBadges();
+    overlay.classList.add('show');
+    SFX.dice();
+
+    // Настоящий 3D-кубик (Three.js). Инициализируется лениво при первом броске.
+    Dice3D.ensure(document.getElementById('dice3d'));
+    Dice3D.roll(result).then(() => {
+      resultEl.textContent = t('diceMake', result);
+      resultEl.className = 'show';
+      setTimeout(() => {
+        overlay.classList.remove('show');
+        resolve(result);
+      }, 1500);
+    });
+  });
+}
+
+// ═══════════════════════════════════════════
+// ЗАГРУЗКА
+// ═══════════════════════════════════════════
+
+// Swift вызовет эту функцию после загрузки страницы
+let menuShown = false;
+const DICT_RAW = { ru: null, en: null };
+
+// Парсит сырой текст словаря в массив (тяжёлая операция — делаем лениво)
+function parseDict(lang) {
+  if (DICTS[lang] && DICTS[lang].length) return;
+  const text = DICT_RAW[lang];
+  if (!text) return;
+  const re = lang === 'en' ? /^[a-z]+$/ : /^[а-яё]+$/;
+  DICTS[lang] = text.split('\n')
+    .map(w => w.trim().toLowerCase())
+    .filter(w => w.length >= 2 && w.length <= 21 && re.test(w));
+}
+
+// Принять сырой словарь (вызывают Swift и fetch). Парсим только текущий язык —
+// второй язык распарсится лениво при переключении (чтобы не блокировать старт).
+window.__injectDict = function(lang, text) {
+  if (DICT_RAW[lang]) { if (lang === currentLang && dictionary.length) onDictReady(); return; }
+  DICT_RAW[lang] = text;
+  if (lang === currentLang) {
+    parseDict(lang);
+    dictionary = DICTS[lang];
+    onDictReady();
+  }
+};
+// Совместимость со старым вызовом (русский)
+window.__injectDictionary = function(text) { window.__injectDict('ru', text); };
+
+function onDictReady() {
+  if (menuShown) return;
+  menuShown = true;
+  updateLoadingBar(90);
+  updateLoadingStatus(`${I18N.en.dictLoaded}: ${dictionary.length}`);  // загрузка всегда на английском
+  setTimeout(async () => {
+    updateLoadingBar(100);
+    await sleep(300);
+    showScreen('screen-menu');
+  }, 600);
+}
+
+async function init() {
+  applyStaticI18n();
+  // В релизе прячем debug-панель (🐞)
+  if (!DEBUG_ENABLED) {
+    const dt = document.getElementById('debug-toggle');
+    const dp = document.getElementById('debug-panel');
+    if (dt) dt.style.display = 'none';
+    if (dp) dp.style.display = 'none';
+  }
+  document.querySelectorAll('.sound-toggle').forEach(b => b.textContent = SFX.isOn() ? '🔊' : '🔇');
+  updateLangButton();
+  updateLoadingBar(20);
+  updateLoadingStatus(I18N.en.loading);  // загрузка всегда на английском
+  // В приложении словари присылает Swift (быстрее и без дублей). fetch —
+  // запасной путь для браузера: пробуем, только если Swift не успел за 900мс.
+  setTimeout(async () => {
+    if (DICT_RAW[currentLang]) return; // Swift уже прислал
+    try {
+      const [ru, en] = await Promise.all([
+        fetch('dictionary.txt').then(r => r.ok ? r.text() : null).catch(() => null),
+        fetch('dictionary_en.txt').then(r => r.ok ? r.text() : null).catch(() => null),
+      ]);
+      if (ru) window.__injectDict('ru', ru);
+      if (en) window.__injectDict('en', en);
+    } catch (e) {}
+  }, 900);
+  setTimeout(() => {
+    if (!dictionary.length) updateLoadingStatus(I18N.en.dictFail);  // загрузка всегда на английском
+  }, 10000);
+}
+function updateLoadingBar(p) { document.getElementById('loading-bar').style.width = p + '%'; }
+function updateLoadingStatus(t) { document.getElementById('loading-status').textContent = t; }
+
+// ═══════════════════════════════════════════
+// НАСТРОЙКА — ВЫБОР ИГРОКОВ И БОТОВ
+// ═══════════════════════════════════════════
+// Палитра цветов-машинок (можно менять расцветку игрока на экране настройки).
+const COLOR_POOL = PLAYERS_CONFIG;   // [{id,name,color,img}] по порядку синий/зелёный/жёлтый/красный
+
+const setupSlots = PLAYERS_CONFIG.map((cfg, i) => ({
+  sid: i,            // стабильный id игрока (не меняется при смене цвета)
+  colorId: i,        // выбранная расцветка (индекс в COLOR_POOL)
+  color: cfg.color,
+  img: cfg.img,
+  included: i < 2, isBot: false, botDifficulty: 'normal', name: ''
+}));
+
+// ── Запоминаем расстановку (имя / цвет-машинка / бот / уровень / кто включён) ──
+// чтобы при следующем запуске не настраивать всё заново.
+const SETUP_KEY = 'vr_setup';
+function saveSetup() {
+  try {
+    const data = setupSlots.map(s => ({
+      colorId: s.colorId, included: s.included, isBot: s.isBot,
+      botDifficulty: s.botDifficulty, name: s.name
+    }));
+    localStorage.setItem(SETUP_KEY, JSON.stringify(data));
+  } catch (e) {}
+}
+function loadSetup() {
+  try {
+    const data = JSON.parse(localStorage.getItem(SETUP_KEY));
+    if (!Array.isArray(data)) return;
+    data.forEach((d, i) => {
+      const s = setupSlots[i];
+      if (!s || !d) return;
+      if (typeof d.colorId === 'number' && COLOR_POOL[d.colorId]) applyColor(s, d.colorId);
+      if (typeof d.included === 'boolean') s.included = d.included;
+      if (typeof d.isBot === 'boolean') s.isBot = d.isBot;
+      if (BOT_LEVELS.includes(d.botDifficulty)) s.botDifficulty = d.botDifficulty;
+      if (typeof d.name === 'string') s.name = sanitizeName(d.name);
+    });
+    // Гарантируем минимум 2 включённых игрока (на случай битой сохранёнки).
+    if (setupSlots.filter(s => s.included).length < 2) setupSlots.forEach((s, i) => { s.included = i < 2; });
+  } catch (e) {}
+}
+loadSetup();
+
+function renderSetup() {
+  const container = document.getElementById('setup-slots');
+  if (!container) return;
+  container.innerHTML = '';
+  const conflicts = conflictColorIds();
+  setupSlots.forEach((slot, i) => {
+    // Пустой слот (2–4) — карточка «добавить игрока».
+    if (!slot.included) {
+      const add = document.createElement('div');
+      add.className = 'setup-add';
+      add.textContent = t('addPlayer');
+      add.onclick = () => toggleInclude(i);
+      container.appendChild(add);
+      return;
+    }
+
+    const card = document.createElement('div');
+    card.className = 'setup-slot' + (conflicts.has(slot.colorId) ? ' conflict' : '');
+    card.style.setProperty('--pc', slot.color);
+
+    // Фишка игрока — его машинка. Тап = сменить цвет/расцветку.
+    const tok = document.createElement('div');
+    tok.className = 'setup-token';
+    tok.title = t('pickColor');
+    tok.innerHTML = `<img src="${slot.img}" alt=""><span class="setup-token-swap">🎨</span>`;
+    tok.onclick = () => cycleColor(i);
+
+    // Середина: имя + управление.
+    const mid = document.createElement('div');
+    mid.className = 'setup-mid';
+
+    const input = document.createElement('input');
+    input.className = 'setup-name-input';
+    input.maxLength = 12;
+    input.value = slot.name;
+    input.placeholder = colorName(slot.colorId);
+    input.style.color = slot.color;
+    input.oninput = () => { filterNickInput(input); slot.name = input.value; saveSetup(); };
+
+    const controls = document.createElement('div');
+    controls.className = 'setup-controls';
+    if (i === 0) {
+      controls.innerHTML = `<div class="setup-badge you">${t('you')}</div>`;
+    } else {
+      const diffLabel = `${BOT_EMOJI[slot.botDifficulty]} ${botLevelName(slot.botDifficulty)}`;
+      controls.innerHTML =
+        `<button class="bot-toggle${slot.isBot ? ' is-bot' : ''}" onclick="toggleBot(${i})">${slot.isBot ? t('bot') : t('human')}</button>` +
+        (slot.isBot ? `<button class="diff-toggle${slot.botDifficulty === 'hard' ? ' hard' : ''}" onclick="toggleDiff(${i})">${diffLabel}</button>` : '') +
+        `<button class="setup-remove" onclick="toggleInclude(${i})" title="${t('removePlayer')}">✕</button>`;
+    }
+
+    mid.appendChild(input);
+    mid.appendChild(controls);
+    card.appendChild(tok);
+    card.appendChild(mid);
+    container.appendChild(card);
+  });
+  validateSetup();
+  saveSetup();   // цвет/бот/уровень/включение меняются через renderSetup — сохраняем здесь
+}
+
+function applyColor(slot, cid) {
+  slot.colorId = cid;
+  slot.color = COLOR_POOL[cid].color;
+  slot.img = COLOR_POOL[cid].img;
+}
+
+// Сменить цвет/машинку на следующую (можно встать и на занятую — тогда нужно
+// будет развести цвета: кнопка «Начать» заблокируется, см. validateSetup).
+function cycleColor(i) {
+  applyColor(setupSlots[i], (setupSlots[i].colorId + 1) % COLOR_POOL.length);
+  renderSetup();
+}
+
+function toggleInclude(i) {
+  const count = setupSlots.filter(s => s.included).length;
+  if (setupSlots[i].included && count <= 2) return;
+  setupSlots[i].included = !setupSlots[i].included;
+  renderSetup();
+}
+
+// Проверка уникальности цветов: возвращает Set «конфликтных» colorId
+// (тех, что использованы больше чем одним включённым игроком).
+function conflictColorIds() {
+  const counts = {};
+  setupSlots.forEach(s => { if (s.included) counts[s.colorId] = (counts[s.colorId] || 0) + 1; });
+  return new Set(Object.keys(counts).filter(k => counts[k] > 1).map(Number));
+}
+
+// Блокируем «Начать», пока у игроков не разные цвета.
+function validateSetup() {
+  const conflicts = conflictColorIds();
+  const ok = conflicts.size === 0;
+  const btn = document.getElementById('btn-start-game');
+  const warn = document.getElementById('setup-warn');
+  if (btn) btn.disabled = !ok;
+  if (warn) {
+    warn.style.display = ok ? 'none' : 'block';
+    if (!ok) warn.textContent = t('dupColors');
+  }
+  return ok;
+}
+
+function toggleBot(i) {
+  setupSlots[i].isBot = !setupSlots[i].isBot;
+  renderSetup();
+}
+
+function toggleDiff(i) {
+  const idx = BOT_LEVELS.indexOf(setupSlots[i].botDifficulty);
+  setupSlots[i].botDifficulty = BOT_LEVELS[(idx + 1) % BOT_LEVELS.length];
+  renderSetup();
+}
+
+function startGameFromSetup() {
+  if (!validateSetup()) return;   // нельзя начать с одинаковыми цветами
+  const active = setupSlots.filter(s => s.included);
+  // Фильтр имён: только английские (sanitizeName) + запрет мата (как в онлайн-нике).
+  const offensive = active.find(s => {
+    const nm = sanitizeName(s.name);
+    return nm && window.Profanity && !Profanity.isClean(nm);
+  });
+  if (offensive) {
+    const w = document.getElementById('setup-warn');
+    if (w) { w.style.display = 'block'; w.textContent = t('badName'); }
+    return;
+  }
+  clearSave();
+  const cfgs = active.map(s => ({
+    id: s.sid,                 // стабильный id игрока
+    color: s.color, img: s.img,
+    name: sanitizeName(s.name) || colorName(s.colorId),
+    isBot: s.isBot, botDifficulty: s.botDifficulty
+  }));
+  startGame(cfgs.length, cfgs);
+}
+
+// ═══════════════════════════════════════════
+// НАЧАЛО ИГРЫ
+// ═══════════════════════════════════════════
+function startGame(n, slots) {
+  const source = slots || PLAYERS_CONFIG.slice(0, n);
+  players = source.map(cfg => ({
+    ...cfg,
+    name: sanitizeName(cfg.name) || colorName(cfg.id),
+    score: 0, pit: null, place: null, specialCards: []
+  }));
+  gameOver = false;
+  currentPlayerIdx = 0;
+  turnsUntilSpecial = rollSpecialGap();
+  buildDeck();
+  renderScoreboard();
+  updateTurnLabel();
+  updateOnlineTurnUI();
+  updateOppStatus();
+  showScreen('screen-game');  // showScreen сам вызовет drawBoard для screen-game
+  maybeAutoStartBot();        // если первый ходящий — робот, начнёт сам
+}
+
+// Отрисовать поле: ждём, пока картинка получит реальный размер (экран виден),
+// затем синхронизируем слои, создаём фишки и рисуем клетки. Без этого при первом
+// показе getBoundingClientRect = 0 и поле остаётся пустым до первого хода.
+function drawBoard(tries = 0) {
+  const img = document.getElementById('field-img');
+  const ir  = img ? imageContentRect(img) : { width: 0 };
+  if (ir.width <= 0) {
+    if (tries < 40) requestAnimationFrame(() => drawBoard(tries + 1));
+    return;
+  }
+  syncLayers();
+  // Создаём фишки, только если на слое РОВНО текущий набор игроков; иначе полный
+  // ререндер (он чистит слой). Иначе фишки прошлой партии — напр. бот №3-4 из
+  // обычной игры — оставались на доске в онлайне (id игроков пересекаются).
+  const layer = document.getElementById('tokens-layer');
+  const haveTokens = players.length
+    && layer.children.length === players.length
+    && players.every(p => document.getElementById('token-' + p.id));
+  if (!haveTokens) renderTokens();
+  else players.forEach(p => positionToken(p, true));
+  renderCells();
+}
+
+// Случайный интервал (в ходах) до следующей спецкарты: 5..10.
+function rollSpecialGap() { return 5 + Math.floor(Math.random() * 6); }
+
+function buildDeck() {
+  const cardWords = dictionary.filter(w => w.length >= 7);
+  const shuffled = [...cardWords].sort(() => Math.random() - 0.5);
+  // Колода — только слова-карточки. Спецкарты выдаются по счётчику ходов (см. startTurn).
+  deck = shuffled.slice(0, Math.min(shuffled.length, 200));
+}
+
+function drawCard() {
+  if (deck.length === 0) buildDeck();
+  const card = deck.shift();
+  if (typeof card === 'string' && card === currentCard) { deck.push(card); return drawCard(); }
+  return card;
+}
+
+// Можно ли собрать слово w из букв карточки (по мультимножеству букв)
+function canMakeFrom(w, counts) {
+  const need = {};
+  for (const ch of w) {
+    need[ch] = (need[ch] || 0) + 1;
+    if (need[ch] > (counts[ch] || 0)) return false;
+  }
+  return true;
+}
+
+// Сколько РЕАЛЬНЫХ слов из словаря можно составить из карточки (ранний выход на limit).
+// exclude — необязательный Set слов, которые пропустить (напр. уже найденные игроком).
+function findSubWords(card, limit, exclude) {
+  const counts = {};
+  for (const ch of card) counts[ch] = (counts[ch] || 0) + 1;
+  const out = [];
+  for (let i = 0; i < dictionary.length; i++) {
+    const w = dictionary[i];
+    if (w.length < 2 || w.length > card.length || w === card) continue;
+    if (exclude && exclude.has(w)) continue;
+    if (canMakeFrom(w, counts)) {
+      out.push(w);
+      if (out.length >= limit) break;
+    }
+  }
+  return out;
+}
+
+// ═══════════════════════════════════════════
+// ХОД
+// ═══════════════════════════════════════════
+async function startTurn(pref = null) {
+  if (gameOver) return;
+  // В онлайне ход начинает только тот, чей он сейчас — защита на случай, если
+  // кнопка осталась активной (напр. после переподключения до досинхронизации).
+  if (online.active && online.started && !isMyTurn()) return;
+  preferredCard = pref;
+  document.getElementById('btn-play-turn').disabled = true;
+
+  // Спецкарта раз в 5–10 ходов — выдаётся текущему игроку.
+  let gotSpecial = false;
+  if (--turnsUntilSpecial <= 0) {
+    const type = Math.random() < 0.5 ? 'racer' : 'judge';
+    const sp = { ...SPECIAL_DEF[type] };
+    currentPlayer().specialCards.push(sp);
+    renderSpecialCards();
+    renderScoreboard();
+    showToast(t('gotCard', sp.icon + ' ' + (type === 'racer' ? t('racerName') : t('judgeName'))));
+    gotSpecial = true;
+    turnsUntilSpecial = rollSpecialGap();
+  }
+
+  // Бросок кубика (1–6): сколько слов нужно и на сколько ходов двигаться.
+  const rolled = 1 + Math.floor(Math.random() * 6);
+
+  // Подбираем карточку, из которой реально складывается нужное число слов.
+  // Если ни одна за попытки не дотягивает — берём ЛУЧШУЮ и урезаем число слов
+  // до того, сколько из неё можно собрать, чтобы задание всегда было выполнимо.
+  let card = drawCard();
+  let best = card, bestCount = findSubWords(card, rolled).length;
+  let tries = 0;
+  while (tries < 40 && bestCount < rolled) {
+    card = drawCard();
+    const cnt = findSubWords(card, rolled).length;
+    if (cnt > bestCount) { best = card; bestCount = cnt; }
+    tries++;
+  }
+  if (bestCount < rolled) card = best;   // ни одна не дотянула — берём лучшую
+  currentCard = card;
+  wordsNeeded = Math.max(1, Math.min(rolled, findSubWords(card, rolled).length));
+
+  // Кубик показываем уже с ФИНАЛЬНЫМ числом слов (после возможного урезания).
+  await rollDice(wordsNeeded);
+  if (online.active && online.started && isMyTurn()) netSend({ t: 'dice', v: wordsNeeded });
+  if (gotSpecial && online.active && isMyTurn()) netSend({ t: 'hands', hands: serializeHands() });
+
+  if (currentPlayer().isBot) {
+    botPlayTurn();
+    return;
+  }
+  const cards = currentPlayer().specialCards;
+  if (cards.length > 0) {
+    const chosen = (preferredCard && cards.includes(preferredCard))
+      ? preferredCard
+      : cards[cards.length - 1];
+    showSpecialOverlay(chosen);
+  } else {
+    goToBlindScreen();
+  }
+  preferredCard = null;
+}
+
+function showSpecialOverlay(card) {
+  currentSpecialCard = card;
+  const isRacer = card.type === 'racer';
+  const popup = document.getElementById('special-popup');
+  popup.className = 'special-popup ' + (isRacer ? 'racer-popup' : 'judge-popup');
+  popup.style.animation = 'none';
+  void popup.offsetHeight;
+  popup.style.animation = '';
+
+  document.getElementById('special-popup-icon').textContent  = card.icon;
+  document.getElementById('special-card-title').textContent  = isRacer ? t('racerCardTitle') : t('judgeCardTitle');
+  document.getElementById('special-card-desc').textContent   = isRacer
+    ? t('racerDesc', wordsNeeded)
+    : t('judgeCardDesc', wordsNeeded);
+
+  const useBtn = document.getElementById('btn-use-special');
+  useBtn.className = isRacer ? 'racer' : 'judge';
+  useBtn.textContent = isRacer ? t('useRacer') : t('useJudge');
+
+  // Судью нельзя использовать, если не у кого отбирать очки (все соперники на 0).
+  const player = currentPlayer();
+  const noVictims = !isRacer && !players.some(p => p.id !== player.id && p.score > 0);
+  useBtn.disabled = noVictims;
+  useBtn.style.opacity = noVictims ? '0.4' : '';
+  useBtn.style.cursor  = noVictims ? 'default' : '';
+  if (noVictims) {
+    document.getElementById('special-card-desc').textContent = t('judgeNoVictims');
+  }
+
+  // Если в руке несколько РАЗНЫХ карт — даём выбрать другую.
+  const cards = currentPlayer().specialCards;
+  const hasOther = cards.some(c => c.type !== card.type);
+  const switchBtn = document.getElementById('btn-switch-special');
+  switchBtn.style.display = hasOther ? '' : 'none';
+  switchBtn.textContent = (card.type === 'racer' ? t('switchToJudge') : t('switchToRacer'));
+
+  document.getElementById('overlay-special').classList.add('show');
+  SFX.card();
+}
+
+// Переключить оверлей на другую карту в руке (Гонщик ↔ Судья).
+function switchSpecialCard() {
+  const cards = currentPlayer().specialCards;
+  const other = cards.find(c => c.type !== currentSpecialCard.type);
+  if (other) showSpecialOverlay(other);
+}
+
+function hideSpecialOverlay() {
+  document.getElementById('overlay-special').classList.remove('show');
+  currentSpecialCard = null;
+  goToBlindScreen();
+}
+
+function useSpecialCard() {
+  document.getElementById('overlay-special').classList.remove('show');
+  const player = currentPlayer();
+  const usedType = currentSpecialCard ? currentSpecialCard.type : null;
+  player.specialCards = player.specialCards.filter(c => c !== currentSpecialCard);
+  renderSpecialCards();
+  renderScoreboard();
+  if (online.active && isMyTurn() && usedType) {
+    netSend({ t: 'usecard', who: currentPlayerIdx, card: usedType, name: player.name, hands: serializeHands() });
+  }
+
+  if (currentSpecialCard.type === 'racer') {
+    lastMoveSync = { idx: currentPlayerIdx, steps: wordsNeeded, dir: 1 };
+    showResult(true, t('racerGo'), t('racerFwd', wordsNeeded), async () => {
+      showScreen('screen-game');
+      await sleep(80);
+      await moveToken(player, wordsNeeded, 1);
+      spawnScoreFloat(player.id, `+${wordsNeeded}`, player.color);
+      if (checkWin()) return;
+      afterMove();
+    });
+  } else {
+    showJudgeScreen();
+  }
+  currentSpecialCard = null;
+}
+
+function showJudgeScreen() {
+  const player = currentPlayer();
+  const container = document.getElementById('judge-targets');
+  container.innerHTML = '';
+  players.forEach((p, idx) => {
+    if (p.id === player.id || p.place != null) return;  // финишировавших не наказать
+    const btn = document.createElement('button');
+    btn.className = 'judge-target-btn';
+    btn.style.animationDelay = (idx * 0.07) + 's';
+    btn.innerHTML = `<span style="width:14px;height:14px;border-radius:50%;background:${p.color};display:inline-block;flex-shrink:0"></span>${t('judgeRow', p.name, p.score)}`;
+    btn.onclick = () => applyJudge(p);
+    container.appendChild(btn);
+  });
+  showScreen('screen-judge');
+}
+
+function applyJudge(victim) {
+  const amount = wordsNeeded;
+  const player = currentPlayer();
+  const isBot = player.isBot;
+  // Судья отбирает у жертвы ровно столько, сколько у неё есть (не больше amount),
+  // и даёт игроку РОВНО ту же сумму (сколько отнял).
+  // ВАЖНО: сами очки меняет только moveToken ниже (по шагам). Прямое списание тут
+  // приводило к двойному вычитанию у жертвы — не трогаем score здесь.
+  const actualLoss = Math.min(victim.score, amount);
+
+  showResult(true, t('judgePunished', victim.name), t('judgeResult', actualLoss, actualLoss, victim.name), async () => {
+    showScreen('screen-game');
+    await sleep(80);
+    if (actualLoss > 0) {
+      await moveToken(player, actualLoss, 1);  // стрелки срабатывают при любой остановке
+      spawnScoreFloat(player.id, `+${actualLoss}`, player.color);
+      await moveToken(victim, actualLoss, -1);
+      spawnScoreFloat(victim.id, `-${actualLoss}`, '#ff5252');
+    }
+    renderScoreboard();
+    if (checkWin()) return;
+    afterMove();
+  });
+  if (isBot) setTimeout(() => triggerContinue(), 1800);
+}
+
+function goToBlindScreen() {
+  // Экран «отвернитесь» убран — всем интересно смотреть. Сразу запускаем задание.
+  beginTask();
+}
+
+function beginTask() {
+  setupTask();
+  showScreen('screen-task');
+  startTimer();
+  broadcastSpect();
+}
+
+// ═══════════════════════════════════════════
+// ЗАДАНИЕ
+// ═══════════════════════════════════════════
+function setupTask() {
+  updateModeBadges();
+  taskFinished = false;
+  taskWordsFound = [];
+  // Все слова, которые реально можно составить из карточки (для счётчика и списка при провале).
+  taskPossibleWords = findSubWords(currentCard, 9999);
+  taskCurrentLetters = currentCard.split('').map((ch, i) => ({ ch, i, used: false }));
+  taskTyped = [];
+  document.getElementById('task-source-word').textContent = currentCard.toUpperCase();
+  renderLetters(); renderTyped(); renderUsedWords();
+  document.getElementById('task-error').textContent = '';
+  document.getElementById('task-counter').textContent = `${t('words')}: 0/${wordsNeeded}`;
+  document.getElementById('task-possible').textContent = t('canMake', taskPossibleWords.length);
+  document.getElementById('task-word-display').className = '';
+  document.getElementById('task-timer').className = '';
+  document.getElementById('task-actions').style.display = ''; // вернуть кнопки (могли быть скрыты в режиме наблюдателя)
+}
+
+function renderLetters() {
+  const c = document.getElementById('task-letters');
+  c.innerHTML = '';
+  taskCurrentLetters.forEach((item, idx) => {
+    const btn = document.createElement('button');
+    btn.className = 'letter-btn' + (item.used ? ' used' : '');
+    btn.textContent = item.ch.toUpperCase();
+    btn.onclick = () => typeLetter(idx);
+    c.appendChild(btn);
+  });
+}
+
+function typeLetter(idx) {
+  const item = taskCurrentLetters[idx];
+  if (item.used) return;
+  item.used = true;
+  taskTyped.push({ ch: item.ch, srcIdx: idx });
+  renderLetters(); renderTyped();
+  broadcastSpect();
+}
+
+function renderTyped() {
+  const d = document.getElementById('task-word-display');
+  d.innerHTML = '';
+  if (taskTyped.length === 0) { d.textContent = '_ _ _'; return; }
+  taskTyped.forEach((lt, pos) => {
+    const span = document.createElement('span');
+    span.className = 'typed-letter';
+    span.textContent = lt.ch.toUpperCase();
+    span.title = t('removeLetter');
+    span.onclick = () => removeTypedLetter(pos);
+    d.appendChild(span);
+  });
+}
+
+// Удалить одну букву из составляемого слова (по нажатию на неё)
+function removeTypedLetter(pos) {
+  if (pos < 0 || pos >= taskTyped.length) return;
+  const removed = taskTyped.splice(pos, 1)[0];
+  taskCurrentLetters[removed.srcIdx].used = false;
+  renderLetters(); renderTyped();
+  const d = document.getElementById('task-word-display');
+  d.className = '';
+  document.getElementById('task-error').textContent = '';
+  broadcastSpect();
+}
+
+function clearWord() {
+  taskTyped.forEach(t => { taskCurrentLetters[t.srcIdx].used = false; });
+  taskTyped = [];
+  renderLetters(); renderTyped();
+  const d = document.getElementById('task-word-display');
+  d.className = '';
+  document.getElementById('task-error').textContent = '';
+  broadcastSpect();
+}
+
+function submitWord() {
+  const word = taskTyped.map(t => t.ch).join('').toLowerCase();
+  const d = document.getElementById('task-word-display');
+
+  if (word.length < 2)                   return animError(d, t('errMin2'));
+  if (word === currentCard.toLowerCase()) return animError(d, t('errOriginal'));
+  if (taskWordsFound.includes(word))      return animError(d, t('errDup'));
+  if (!dictionary.includes(word))        return animError(d, t('errNotInDict'));
+
+  taskWordsFound.push(word);
+  SFX.word();
+  d.className = 'flash-ok';
+  setTimeout(() => { if (d.className === 'flash-ok') d.className = ''; }, 600);
+  clearWord();
+  renderUsedWords();
+  document.getElementById('task-counter').textContent = `${t('words')}: ${taskWordsFound.length}/${wordsNeeded}`;
+
+  if (taskWordsFound.length >= wordsNeeded) finishTask(true);
+}
+
+function animError(el, msg) {
+  SFX.error();
+  el.className = 'shake-err';
+  setTimeout(() => { el.className = ''; }, 450);
+  document.getElementById('task-error').textContent = msg;
+  setTimeout(() => { document.getElementById('task-error').textContent = ''; }, 1800);
+}
+
+function renderUsedWords() {
+  const c = document.getElementById('task-used-words');
+  c.innerHTML = '';
+  taskWordsFound.forEach(w => {
+    const t = document.createElement('span');
+    t.className = 'used-word-tag';
+    t.textContent = w;
+    c.appendChild(t);
+  });
+}
+
+// ═══════════════════════════════════════════
+// ТАЙМЕР
+// ═══════════════════════════════════════════
+function startTimer() {
+  taskTimeLeft = TASK_TIME;
+  updateTimerDisplay();
+  taskTimerInterval = setInterval(() => {
+    taskTimeLeft--;
+    updateTimerDisplay();
+    broadcastSpect();
+    if (taskTimeLeft <= 0) finishTask(false);
+  }, 1000);
+}
+function stopTimer() { clearInterval(taskTimerInterval); taskTimerInterval = null; }
+function updateTimerDisplay() {
+  const el = document.getElementById('task-timer');
+  el.textContent = `${taskTimeLeft}⏰`;
+  if (taskTimeLeft <= 10) el.classList.add('panic');
+  else el.classList.remove('panic');
+}
+
+// ═══════════════════════════════════════════
+// ЗАВЕРШЕНИЕ
+// ═══════════════════════════════════════════
+let taskFinished = false;
+function finishTask(success) {
+  if (taskFinished) return;
+  taskFinished = true;
+  stopTimer();
+  const player = currentPlayer();
+
+  if (success) {
+    lastMoveSync = { idx: currentPlayerIdx, steps: wordsNeeded, dir: 1 };
+    showResult(true, t('great', player.name), t('fwd', wordsNeeded), async () => {
+      showScreen('screen-game');
+      await sleep(80);
+      await moveToken(player, wordsNeeded, 1);
+      spawnScoreFloat(player.id, `+${wordsNeeded}`, player.color);
+      if (checkWin()) return;
+      afterMove();
+    });
+  } else {
+    showResult(false, t('timeUp', wordsNeeded), '', async () => {
+      showScreen('screen-game');
+      await sleep(80);
+      // Откат назад убран — при неудаче игрок просто остаётся на месте.
+      afterMove();
+    });
+    // Показываем ВСЕ слова, которые можно было составить (с прокруткой),
+    // исключая те, что игрок уже нашёл.
+    const found = new Set(taskWordsFound);
+    const missed = taskPossibleWords.filter(w => !found.has(w));
+    showResultWords(missed, t('couldWords'));
+  }
+}
+
+// ═══════════════════════════════════════════
+// ДВИЖЕНИЕ ФИШКИ
+// ═══════════════════════════════════════════
+function _stepAnim(el) {
+  if (!el) return;
+  el.classList.remove('moving');
+  void el.offsetHeight; // перезапускаем анимацию
+  el.classList.add('moving');
+}
+function _landFx(el) {
+  if (!el) return;
+  el.classList.add('landing');
+  setTimeout(() => el.classList.remove('landing'), 500);
+}
+
+// Шаг за шагом по клеткам питстопа-крюка. Очки заморожены (стоим на кл.14),
+// начисляются разом при выходе на кл.19. Возвращает остаток шагов после выхода.
+async function walkPit(player, steps, el) {
+  for (let i = 0; i < steps; i++) {
+    if (player.pit >= PIT_CELLS.length) {
+      // Прошли все клетки крюка → выходим на основную дорогу (кл.19), очки начисляются.
+      player.pit = null;
+      player.score = PIT_EXIT;
+      SFX.move(); _stepAnim(el);
+      positionToken(player); renderScoreboard();
+      await sleep(MOVE_DELAY);
+      if (el) el.classList.remove('moving');
+      showToast(t('pitDone', PIT_EXIT - PIT_ENTRY));
+      return steps - i - 1;   // остаток шагов идёт уже по основной дороге
+    }
+    player.pit += 1;          // встаём на следующую клетку крюка (1..10)
+    SFX.move(); _stepAnim(el);
+    positionToken(player); renderScoreboard();
+    await sleep(MOVE_DELAY);
+    if (el) el.classList.remove('moving');
+  }
+  return 0;   // шаги кончились, всё ещё внутри питстопа
+}
+
+async function moveToken(player, steps, direction, applySpecial = true) {
+  const el = document.getElementById(`token-${player.id}`);
+  let remaining = steps;
+
+  // Движение назад (напр. карта Судьи) сбрасывает заход в питстоп — фишка на основной дороге.
+  if (direction < 0 && player.pit != null) { player.pit = null; positionToken(player); }
+
+  // Если игрок зашёл на вход питстопа (стоит на кл.14) и идёт вперёд — шагаем по крюку.
+  if (direction > 0 && player.pit != null) {
+    remaining = await walkPit(player, remaining, el);
+    if (remaining <= 0) { _landFx(el); return; }
+    // вышли из питстопа на кл.19 — остаток шагов продолжаем по основной дороге
+  }
+
+  for (let i = 0; i < remaining; i++) {
+    const newScore = player.score + direction;
+    if (newScore < 0) break;
+    player.score = newScore;
+    SFX.move();
+    _stepAnim(el);
+    positionToken(player);
+    renderScoreboard();
+    await sleep(MOVE_DELAY);
+    if (el) el.classList.remove('moving');
+
+    // Зашли РОВНО на вход питстопа последним шагом — со следующего хода идём по крюку.
+    if (direction > 0 && player.pit == null && player.score === PIT_ENTRY && i === remaining - 1) {
+      player.pit = 0;
+      showToast(t('pitToast'));
+    }
+  }
+  _landFx(el);
+  // Спецклетки-стрелки (нарисованы на field.png) срабатывают при остановке на них
+  // в ЛЮБОМ направлении — и вперёд, и при откате назад (стрелка/карта Судьи).
+  // Внутри/на входе питстопа стрелки не срабатывают.
+  if (applySpecial && player.pit == null && player.score < WIN_SCORE) {
+    const pos = boardPos(player);
+    {
+      // Стрелка: SPECIAL по НОМЕРУ клетки (pos+1), to — тоже номер → индекс = to-1.
+      const sp = SPECIAL[pos + 1];
+      const toIdx = sp ? sp.to - 1 : -1;
+      if (sp && toIdx !== player.score) {
+        await sleep(380);
+        SFX.card();
+        showToast(toIdx > pos ? t('fwdToast') : t('backToast'));
+        player.score = Math.max(0, Math.min(toIdx, WIN_SCORE));
+        if (el) {
+          el.classList.remove('moving'); void el.offsetHeight; el.classList.add('moving');
+          el.classList.add('landing');
+          setTimeout(() => { el.classList.remove('moving'); el.classList.remove('landing'); }, 600);
+        }
+        positionToken(player);
+        renderScoreboard();
+        await sleep(MOVE_DELAY + 200);
+      }
+    }
+  }
+}
+
+// Поставить фишку по произвольным процентным координатам (для проезда питстопа).
+function positionTokenAt(player, lPct, tPct) {
+  const el = document.getElementById(`token-${player.id}`);
+  if (!el) return;
+  syncLayers();
+  el.style.left = lPct + '%';   // процент от tokens-layer (= видимая картинка)
+  el.style.top  = tPct + '%';
+}
+
+// Реальный прямоугольник ВИДИМОЙ картинки внутри #field-img (object-fit:contain).
+// getBoundingClientRect даёт размер ЭЛЕМЕНТА (с возможными полями-letterbox),
+// а нам нужна область самой картинки — иначе клетки/фишки съезжают.
+function imageContentRect(img) {
+  const r = img.getBoundingClientRect();
+  const nW = img.naturalWidth, nH = img.naturalHeight;
+  if (!nW || !nH) return r;
+  const elemRatio = r.width / r.height, imgRatio = nW / nH;
+  let cw, ch, ox = 0, oy = 0;
+  if (imgRatio > elemRatio) { cw = r.width; ch = r.width / imgRatio; oy = (r.height - ch) / 2; }
+  else { ch = r.height; cw = r.height * imgRatio; ox = (r.width - cw) / 2; }
+  return { left: r.left + ox, top: r.top + oy, width: cw, height: ch };
+}
+
+// Ставим слои клеток/фишек/стрелок ТОЧНО поверх видимой картинки.
+// После этого позиции внутри слоёв задаются простыми процентами — letterbox не влияет.
+function syncLayers() {
+  const img = document.getElementById('field-img');
+  const wrap = document.getElementById('field-wrap');
+  if (!img || !wrap) return;
+  const ir = imageContentRect(img);
+  const wr = wrap.getBoundingClientRect();
+  if (!ir.width) return;
+  const L = ir.left - wr.left, T = ir.top - wr.top;
+  ['cells-layer', 'tokens-layer', 'arrows-layer'].forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.style.left = L + 'px'; el.style.top = T + 'px';
+    el.style.width = ir.width + 'px'; el.style.height = ir.height + 'px';
+  });
+}
+
+function positionToken(player, instant = false) {
+  const el = document.getElementById(`token-${player.id}`);
+  if (!el) return;
+
+  const img = document.getElementById('field-img');
+  const ir  = imageContentRect(img);
+  syncLayers();
+
+  // Питстоп: фишка стоит на клетке крюка (pit=1..10 → PIT_CELLS[pit-1]).
+  // pit=0 — стоим ещё на входе (кл.14), обрабатывается обычной веткой ниже.
+  if (player.pit != null && player.pit >= 1) {
+    const [pl, pt] = PIT_CELLS[player.pit - 1];
+    const nxt = PIT_CELLS[player.pit] || ROUTE[PIT_EXIT];
+    const ang = Math.atan2((nxt[1] - pt) * ir.height, (nxt[0] - pl) * ir.width) * 180 / Math.PI + 90;
+    if (instant) el.classList.add('no-anim');
+    el.style.left = pl + '%';
+    el.style.top  = pt + '%';
+    el.style.setProperty('--ta', ang + 'deg');
+    if (instant) { void el.offsetHeight; el.classList.remove('no-anim'); }
+    return;
+  }
+
+  const pos = boardPos(player);
+  const [lPct, tPct] = ROUTE[pos];
+
+  // Раскладка фишек на одной клетке: 1 — по центру, 2+ — симметрично, без налезания.
+  // Фишки внутри питстопа не участвуют в раскладке основной дороги.
+  const onCell = players.filter(p => p.pit == null && boardPos(p) === pos);
+  const total  = onCell.length;
+  const myIdx  = onCell.findIndex(p => p.id === player.id);
+  const d = 17;   // px — половина шага между фишками (увеличен, чтобы 4 не сливались)
+  let off = [0, 0];
+  if (total === 2)      off = [[-d, 0], [d, 0]][myIdx];
+  else if (total === 3) off = [[0, -d], [-d, d], [d, d]][myIdx];
+  else if (total >= 4)  off = [[-d, -d], [d, -d], [-d, d], [d, d]][myIdx] || [0, 0];
+
+  // Угол поворота — вдоль трассы к следующей клетке (круг замкнут, после 49 → 0)
+  const b = (pos + 1) % ROUTE.length;
+  const dx = (ROUTE[b][0] - lPct) * ir.width;
+  const dy = (ROUTE[b][1] - tPct) * ir.height;
+  const angle = Math.atan2(dy, dx) * 180 / Math.PI + 90;
+
+  if (instant) el.classList.add('no-anim');
+  // Позиция в процентах от tokens-layer (= видимая картинка) + px-сдвиг для совмещённых фишек
+  el.style.left = `calc(${lPct}% + ${off[0]}px)`;
+  el.style.top  = `calc(${tPct}% + ${off[1]}px)`;
+  el.style.setProperty('--ta', angle + 'deg');
+  if (instant) { void el.offsetHeight; el.classList.remove('no-anim'); }
+}
+
+// ═══════════════════════════════════════════
+// ПОБЕДА
+// ═══════════════════════════════════════════
+// Медаль по занятому месту; пока место не присвоено — по текущему счёту.
+function medalFor(p) {
+  const rank = p.place != null ? p.place : players.filter(q => q.score > p.score).length + 1;
+  return ['🥇', '🥈', '🥉', '4️⃣'][Math.min(rank - 1, 3)];
+}
+function renderWinStats() {
+  const sorted = [...players].sort((a, b) => ((a.place ?? 99) - (b.place ?? 99)) || (b.score - a.score));
+  document.getElementById('win-stats').innerHTML = sorted.map(p =>
+    `<div class="win-stat-chip" style="border:2px solid ${p.color}44;color:${p.color}">${medalFor(p)} ${p.name}: ${boardPos(p)}</div>`
+  ).join('');
+}
+
+// Игрок, дошедший до финиша, получает МЕСТО, но партия продолжается, пока в гонке
+// есть хотя бы один человек и минимум двое соревнуются. Возвращает true, только
+// когда партия действительно завершена (вызывающие тогда не делают afterMove).
+function checkWin() {
+  const finisher = players.find(p => p.score >= WIN_SCORE && p.place == null);
+  if (!finisher) return false;
+  finisher.place = players.filter(p => p.place != null).length + 1;
+
+  const racing = players.filter(p => p.place == null);
+  const humansRacing = racing.filter(p => !p.isBot);
+  if (racing.length >= 2 && humansRacing.length > 0) {
+    // Гонка продолжается — отмечаем финиш и играем дальше за оставшиеся места.
+    SFX.win();
+    showToast(t('finishToast', finisher.name, finisher.place), 3000);
+    renderScoreboard();
+    return false;
+  }
+
+  // Партия окончена: последний оставшийся (или роботы без людей) быстро
+  // «сходят с трассы» — оставшиеся места распределяются по текущему счёту.
+  const botsRetired = racing.length > 1 && humansRacing.length === 0;
+  racing.sort((a, b) => b.score - a.score).forEach(p => {
+    p.place = players.filter(q => q.place != null).length + 1;
+  });
+
+  gameOver = true;
+  stopTimer();
+  // Чистим сохранёнку только того режима, в котором играли — иначе победа
+  // в онлайне стирала локальную «Продолжить партию» (и наоборот).
+  if (online.active) clearOnlineSession(); else clearSave();
+  if (online.active && isMyTurn()) netSend({ t: 'win', scores: players.map(p => p.score) });
+  if (botsRetired) showToast(t('botsRetire'), 1400);
+  const winner = players.find(p => p.place === 1) || finisher;
+  const delay = botsRetired ? 1600 : 800;
+  setTimeout(() => SFX.win(), delay - 100);
+  document.getElementById('win-trophy').textContent = '🏆';
+  const nameEl = document.getElementById('win-winner-name');
+  nameEl.textContent = winner.name;
+  nameEl.style.color = winner.color;
+  document.getElementById('win-winner-label').textContent = t('wonRace');
+  renderWinStats();
+  spawnConfetti();
+  setTimeout(() => showScreen('screen-win'), delay);
+  return true;
+}
+
+function spawnConfetti() {
+  const container = document.getElementById('confetti-container');
+  container.innerHTML = '';
+  const colors = ['#f0c040','#ff5252','#4caf50','#4a9eff','#ff9900','#cc44ff','#fff'];
+  for (let i = 0; i < 60; i++) {
+    const p = document.createElement('div');
+    p.className = 'confetti-piece';
+    p.style.cssText = `
+      left:${Math.random()*100}%;top:-10px;
+      background:${colors[Math.floor(Math.random()*colors.length)]};
+      width:${6+Math.random()*8}px;height:${6+Math.random()*8}px;
+      border-radius:${Math.random()>0.5?'50%':'2px'};
+      animation-duration:${1.5+Math.random()*2}s;
+      animation-delay:${Math.random()*0.8}s;
+    `;
+    container.appendChild(p);
+  }
+}
+
+// ═══════════════════════════════════════════
+// РЕЗУЛЬТАТ И ПРОДОЛЖЕНИЕ
+// ═══════════════════════════════════════════
+let resultHandled = false;
+let resultOnContinue = null;
+function showResult(success, title, sub, onContinue = null) {
+  resultHandled = false;
+  resultOnContinue = onContinue;
+  if (online.active && online.started && isMyTurn()) netSend({ t: 'result', success, title, sub });
+  if (success) SFX.success(); else SFX.fail();
+  const emoji = document.getElementById('result-emoji');
+  emoji.textContent = success ? '✅' : '❌';
+  emoji.style.animation = 'none'; void emoji.offsetHeight; emoji.style.animation = '';
+  document.getElementById('result-text').textContent = title;
+  document.getElementById('result-sub').textContent  = sub;
+  // Список слов (показывается отдельно через showResultWords) по умолчанию скрыт.
+  const rw = document.getElementById('result-words');
+  rw.className = ''; rw.innerHTML = '';
+  const btn = document.getElementById('btn-continue');
+  btn.style.display = 'none';
+  btn.textContent = t('contArrow', 0);
+  showScreen('screen-result');
+  const isBot = currentPlayer().isBot;
+  setTimeout(() => {
+    btn.style.animation = 'none'; void btn.offsetHeight; btn.style.animation = '';
+    btn.style.display = 'block';
+    if (!isBot) {
+      let cd = 4;
+      btn.textContent = t('contArrow', cd);
+      btn._cd = setInterval(() => {
+        cd--;
+        if (cd > 0) { btn.textContent = t('contArrow', cd); }
+        else { clearInterval(btn._cd); btn._cd = null; btn.textContent = t('contArrow', 0); triggerContinue(); }
+      }, 1000);
+    }
+  }, 300);
+}
+
+// Показать на экране результата список слов (прокручиваемый). Вызывать ПОСЛЕ showResult.
+function showResultWords(words, labelText) {
+  const rw = document.getElementById('result-words');
+  rw.innerHTML = '';
+  if (!words || !words.length) { rw.className = ''; return; }
+  if (labelText) document.getElementById('result-sub').textContent = labelText;
+  words.forEach(w => {
+    const tag = document.createElement('span');
+    tag.className = 'rw-tag';
+    tag.textContent = w;
+    rw.appendChild(tag);
+  });
+  rw.className = 'show';
+}
+
+function triggerContinue() {
+  if (resultHandled) return;
+  resultHandled = true;
+  const btn = document.getElementById('btn-continue');
+  if (btn._cd) { clearInterval(btn._cd); btn._cd = null; btn.textContent = t('contArrow', 0); }
+  if (resultOnContinue) { resultOnContinue(); resultOnContinue = null; }
+}
+
+function afterMove() {
+  // Финишировавшие (у них уже есть место) ходы пропускают.
+  let hops = 0;
+  do { currentPlayerIdx = (currentPlayerIdx + 1) % players.length; }
+  while (players[currentPlayerIdx].place != null && ++hops < players.length);
+  updateTurnLabel();
+  renderScoreboard();
+  renderSpecialCards();
+  showScreen('screen-game');
+  setTimeout(() => players.forEach(p => positionToken(p, true)), 60);
+  saveGame();
+  if (online.active && online.started) {
+    netSend({ t: 'sync', scores: players.map(p => p.score), cur: currentPlayerIdx, hands: serializeHands(), tus: turnsUntilSpecial, move: lastMoveSync });
+    saveOnlineSession();
+    updateOnlineTurnUI();
+  }
+  lastMoveSync = null;
+  maybeAutoStartBot();
+}
+
+// «Начать ход» нужно только человеку. Робот (в офлайн-партии) ходит сам.
+function maybeAutoStartBot() {
+  const btn = document.getElementById('btn-play-turn');
+  const next = currentPlayer();
+  if (next && next.isBot && !online.active && !gameOver) {
+    btn.disabled = true;
+    setTimeout(() => { if (!gameOver && currentPlayer() === next) startTurn(); }, 800);
+  } else if (online.active) {
+    // В онлайне ботов нет — состоянием кнопки управляет онлайн-логика
+    // (серая на ходу соперника). Не включаем её здесь принудительно.
+    updateOnlineTurnUI();
+  } else {
+    btn.disabled = false;
+  }
+}
+
+// ═══════════════════════════════════════════
+// БОТ
+// ═══════════════════════════════════════════
+function botFindWords(card, needed, sampleSize = 600) {
+  const letters = card.split('');
+  const found = [];
+  const sample = dictionary.slice().sort(() => Math.random() - 0.5).slice(0, sampleSize);
+  for (const word of sample) {
+    if (found.length >= needed + 3) break;
+    if (word === card || word.length < 2 || found.includes(word)) continue;
+    const avail = [...letters];
+    let ok = true;
+    for (const ch of word) {
+      const idx = avail.indexOf(ch);
+      if (idx === -1) { ok = false; break; }
+      avail.splice(idx, 1);
+    }
+    if (ok) found.push(word);
+  }
+  return found;
+}
+
+async function botPlayTurn() {
+  const player = currentPlayer();
+
+  // Auto-use racer card
+  const racerIdx = player.specialCards.findIndex(c => c.type === 'racer');
+  if (racerIdx >= 0) {
+    player.specialCards.splice(racerIdx, 1);
+    renderSpecialCards();
+    showResult(true, t('racerGo', player.name), t('fwd', wordsNeeded));
+    await sleep(1800);
+    showScreen('screen-game');
+    await sleep(80);
+    await moveToken(player, wordsNeeded, 1);
+    spawnScoreFloat(player.id, `+${wordsNeeded}`, player.color);
+    if (checkWin()) return;
+    afterMove();
+    return;
+  }
+
+  // Auto-use judge card — только если есть у кого отбирать очки
+  const judgeIdx = player.specialCards.findIndex(c => c.type === 'judge');
+  const victims = players.filter(p => p.id !== player.id && p.score > 0 && p.place == null);
+  if (judgeIdx >= 0 && victims.length > 0) {
+    player.specialCards.splice(judgeIdx, 1);
+    renderSpecialCards();
+    const victim = victims.reduce((a, b) => a.score > b.score ? a : b);
+    applyJudge(victim);
+    return;
+  }
+
+  await botDoTask(player);
+}
+
+async function botDoTask(player) {
+  const label = document.getElementById('bot-thinking-label');
+  label.textContent = t('botThinking', player.name);
+  label.style.color = player.color;
+  document.getElementById('overlay-bot').classList.add('show');
+  await sleep(900 + Math.random() * 900);
+  document.getElementById('overlay-bot').classList.remove('show');
+
+  // Сила бота = явная вероятность успеха хода (😊 0.40 / 😐 0.65 / 🔥 0.90)
+  const rate = BOT_RATE[player.botDifficulty] ?? 0.65;
+  const success = Math.random() < rate;
+  // Какие слова «составил» робот — показываем игрокам (всем интересно смотреть).
+  const allWords = findSubWords(currentCard, 9999);
+  if (success) {
+    lastMoveSync = { idx: currentPlayerIdx, steps: wordsNeeded, dir: 1 };
+    showResult(true, t('botDid', player.name), t('fwd', wordsNeeded));
+    showResultWords(allWords.slice(0, wordsNeeded), t('botWords'));
+    await sleep(1800);
+    showScreen('screen-game');
+    await sleep(80);
+    await moveToken(player, wordsNeeded, 1);
+    spawnScoreFloat(player.id, `+${wordsNeeded}`, player.color);
+    checkWin();
+  } else {
+    showResult(false, t('botFail', player.name), t('backN', wordsNeeded));
+    showResultWords(allWords, t('couldWords'));
+    await sleep(1800);
+    showScreen('screen-game');
+    await sleep(80);
+    // Откат назад убран — при неудаче бот просто остаётся на месте.
+    renderScoreboard();
+  }
+  if (gameOver) return;
+  afterMove();
+}
+
+// ═══════════════════════════════════════════
+// РЕНДЕР
+// ═══════════════════════════════════════════
+// Номера клеток 1..50 поверх поля (старт/финиш/питстоп/стрелки подсвечены).
+// Номер в центре клетки — на той же позиции, где стоит фишка.
+function renderCells() {
+  const layer = document.getElementById('cells-layer');
+  if (!layer) return;
+  syncLayers();
+  layer.innerHTML = '';
+  // Метки-вёрсты (10, 20, 30, 40, 50) убраны по запросу.
+}
+
+function renderTokens() {
+  const layer = document.getElementById('tokens-layer');
+  layer.innerHTML = '';
+  players.forEach(p => {
+    const img = document.createElement('img');
+    img.id = `token-${p.id}`;
+    img.className = 'token';
+    img.src = p.img; img.alt = p.name;
+    layer.appendChild(img);
+    positionToken(p, true);
+  });
+}
+
+function renderScoreboard() {
+  const sb = document.getElementById('scoreboard');
+  sb.innerHTML = '';
+  players.forEach((p, i) => {
+    const chip = document.createElement('div');
+    chip.className = 'score-chip' + (i === currentPlayerIdx ? ' active-turn' : '');
+    const cards = (p.specialCards && p.specialCards.length)
+      ? `<span class="chip-cards">${p.specialCards.map(c => c.icon).join('')}</span>` : '';
+    chip.innerHTML = `<span class="dot" style="background:${p.color}"></span><span class="chip-name">${p.place != null ? medalFor(p) : ''}${p.isBot ? '🤖' : ''}${p.name}:</span><span class="chip-score">${boardPos(p)}/50</span>${cards}`;
+    sb.appendChild(chip);
+  });
+}
+
+function updateTurnLabel() {
+  const el = document.getElementById('turn-label');
+  // Прячем «Ход: …» когда в шапке тесно (онлайн или 3–4 игрока): чей ход видно
+  // по подсветке чипа в скорборде. Иначе на узких экранах (iPhone) текст срезался.
+  if (online.active || players.length >= 3) { el.style.display = 'none'; return; }
+  el.style.display = '';
+  const p = currentPlayer();
+  el.innerHTML = `${t('turn')}: <span style="color:${p.color}">${p.name}</span>`;
+}
+
+function renderSpecialCards() {
+  const ui = document.getElementById('special-cards-ui');
+  const player = online.active ? players[online.myIdx] : currentPlayer();
+  if (!player) { ui.innerHTML = ''; return; }
+  ui.innerHTML = '';
+  // Карты в руке — только показ (что есть у игрока). Кликать по ним нельзя:
+  // разыгрываются автоматически при «Начать ход».
+  player.specialCards.forEach(card => {
+    const chip = document.createElement('div');
+    chip.className = 'hand-card ' + card.type;
+    chip.textContent = cardLabel(card.type);
+    chip.title = t('cardInHand');
+    ui.appendChild(chip);
+  });
+}
+
+// ═══════════════════════════════════════════
+// DEBUG — тестирование спецкарт
+// ═══════════════════════════════════════════
+function toggleDebugPanel() {
+  document.getElementById('debug-panel').classList.toggle('hidden');
+}
+function debugGiveCard(type) {
+  const p = currentPlayer();
+  if (!p) { showToast('Сначала начни партию'); return; }
+  p.specialCards.push({ ...SPECIAL_DEF[type] });
+  renderSpecialCards();
+  showToast(`+ ${cardLabel(type)}`);
+}
+async function debugMove(n) {
+  const p = currentPlayer();
+  if (!p) { showToast('Сначала начни партию'); return; }
+  await moveToken(p, n, 1);
+  if (checkWin()) return;
+  renderScoreboard();
+}
+async function debugTeleport() {
+  const p = currentPlayer();
+  if (!p) { showToast('Сначала начни партию'); return; }
+  const v = parseInt(document.getElementById('debug-cell').value, 10);  // номер клетки 1..50
+  if (isNaN(v) || v < 1 || v > WIN_SCORE + 1) { showToast('Клетка 1–' + (WIN_SCORE + 1)); return; }
+  // Ставим на клетку ПЕРЕД указанной и шагаем 1 вперёд — чтобы сработали
+  // спецклетки/питстоп (они активны только при движении на клетку).
+  p.score = v - 2 < 0 ? 0 : v - 2;
+  positionToken(p, true);
+  renderScoreboard();
+  await moveToken(p, v - 1 - p.score, 1);
+  if (checkWin()) return;
+  renderScoreboard();
+}
+
+// ═══════════════════════════════════════════
+// КАЛИБРОВКА МАРШРУТА (интерактивная)
+// 5 тапов по полю → режим расстановки точек
+// Тап по треку → точка 0, 1, 2... по порядку
+// Кнопка "Готово" → применяет новый ROUTE
+// ═══════════════════════════════════════════
+let calibTapCount = 0;
+let calibTapTimer = null;
+let calibActive   = false;
+let calibPoints   = [];  // [[l%, t%], ...]
+
+function handleFieldTap(event) {
+  if (!DEBUG_ENABLED) return;   // в релизе калибровка отключена
+  if (editorActive) { editorClick(event); return; }
+  if (calibActive) {
+    placeCalibPoint(event);
+    return;
+  }
+  calibTapCount++;
+  clearTimeout(calibTapTimer);
+  calibTapTimer = setTimeout(() => { calibTapCount = 0; }, 700);
+  if (calibTapCount >= 5) {
+    calibTapCount = 0;
+    startCalib();
+  }
+}
+
+function startCalib() {
+  calibActive = true;
+  calibPoints = [];
+  document.getElementById('debug-overlay').classList.add('show');
+  document.getElementById('calib-bar').classList.add('show');
+  renderCalibDots();
+  updateCalibBar();
+  showToast('📍 Жми по треку — расставь ' + ROUTE.length + ' точек', 3000);
+}
+
+function stopCalib() {
+  calibActive = false;
+  document.getElementById('debug-overlay').classList.remove('show');
+  document.getElementById('debug-overlay').innerHTML = '';
+  document.getElementById('calib-bar').classList.remove('show');
+}
+
+const CALIB_MAX = 60;   // максимум клеток при калибровке
+function placeCalibPoint(event) {
+  if (calibPoints.length >= CALIB_MAX) return;
+  const img = document.getElementById('field-img');
+  const ir  = imageContentRect(img);
+  const x   = event.clientX - ir.left;
+  const y   = event.clientY - ir.top;
+  if (x < 0 || x > ir.width || y < 0 || y > ir.height) return;
+  const lPct = Math.round(x / ir.width  * 1000) / 10;
+  const tPct = Math.round(y / ir.height * 1000) / 10;
+  calibPoints.push([lPct, tPct]);
+  renderCalibDots();
+  updateCalibBar();
+}
+
+function renderCalibDots() {
+  const overlay = document.getElementById('debug-overlay');
+  const img  = document.getElementById('field-img');
+  const wrap = document.getElementById('field-wrap');
+  const ir   = imageContentRect(img);
+  const wr   = wrap.getBoundingClientRect();
+  overlay.innerHTML = '';
+
+  // Уже расставленные — зелёные
+  calibPoints.forEach(([lPct, tPct], i) => {
+    const dot = document.createElement('div');
+    dot.className = 'debug-dot placed';
+    dot.textContent = i;
+    dot.style.left = ((ir.left - wr.left) + (lPct / 100) * ir.width)  + 'px';
+    dot.style.top  = ((ir.top  - wr.top)  + (tPct / 100) * ir.height) + 'px';
+    overlay.appendChild(dot);
+  });
+
+  // Следующая точка — пунктирный кружок-подсказка (центр поля)
+  if (calibPoints.length < CALIB_MAX) {
+    const ghost = document.createElement('div');
+    ghost.className = 'debug-dot next-dot';
+    ghost.textContent = calibPoints.length;
+    ghost.style.left = ((ir.left - wr.left) + 0.5 * ir.width)  + 'px';
+    ghost.style.top  = ((ir.top  - wr.top)  + 0.5 * ir.height) + 'px';
+    overlay.appendChild(ghost);
+  }
+}
+
+function updateCalibBar() {
+  const n = calibPoints.length;
+  document.getElementById('calib-count').textContent = `Клеток: ${n}`;
+  const done = document.getElementById('calib-done');
+  done.className = 'calib-btn' + (n >= 2 ? ' ready' : '');
+  done.textContent = n >= 2 ? `✓ Применить (${n})` : '✓ Готово';
+}
+
+function calibUndo(e) {
+  e.stopPropagation();
+  if (calibPoints.length === 0) return;
+  calibPoints.pop();
+  renderCalibDots();
+  updateCalibBar();
+}
+
+function calibReset(e) {
+  e.stopPropagation();
+  calibPoints = [];
+  renderCalibDots();
+  updateCalibBar();
+}
+
+function calibDone(e) {
+  e.stopPropagation();
+  if (calibPoints.length === 0) { stopCalib(); return; }
+
+  // Берём ровно расставленные точки (любое число) — новый ROUTE
+  const newRoute = calibPoints.slice();
+
+  // Применяем в памяти
+  ROUTE.splice(0, ROUTE.length, ...newRoute);
+  if (players.length > 0) players.forEach(p => positionToken(p, true));
+
+  stopCalib();
+
+  // Генерируем текст для вставки в файл
+  const rows = [];
+  for (let i = 0; i < newRoute.length; i += 6) {
+    rows.push('  ' + newRoute.slice(i, i + 6).map(([l, t]) => `[${l},${t}]`).join(','));
+  }
+  const routeStr = 'const ROUTE = [\n' + rows.join(',\n') + '\n];';
+  document.getElementById('calib-route-text').value = routeStr;
+  document.getElementById('overlay-calib-copy').style.display = 'flex';
+}
+
+function selectCalibText() {
+  const ta = document.getElementById('calib-route-text');
+  ta.focus(); ta.select();
+  try { document.execCommand('copy'); showToast('📋 Скопировано!'); } catch(e) {}
+}
+
+// ═══════════════════════════════════════════
+// РЕДАКТОР ПОЛЯ — стрелки и путь питстопа (debug)
+// ═══════════════════════════════════════════
+let editorActive = false;
+let editorMode   = null;       // 'arrows' | 'pit'
+let editorArrows = [];         // [[fromIdx, toIdx], ...]
+let editorPit    = [];         // [[l%, t%], ...] точки траектории питстопа
+let editorPickFrom = null;     // выбранная клетка-источник стрелки
+
+function startEditor(mode) {
+  if (!players.length) { showToast('Сначала начни партию'); return; }
+  editorActive = true;
+  editorMode = mode;
+  editorPickFrom = null;
+  // Инициализируем из текущих данных, чтобы можно было дополнять
+  if (mode === 'arrows' && editorArrows.length === 0) {
+    editorArrows = Object.entries(SPECIAL).map(([k, v]) => [parseInt(k, 10), v.to]);
+  }
+  if (mode === 'pit' && editorPit.length === 0) {
+    editorPit = PIT_ROUTE.map(p => p.slice());
+  }
+  document.getElementById('debug-panel').classList.add('hidden');
+  document.getElementById('editor-bar').classList.add('show');
+  updateEditorBar();
+  renderEditor();
+  showToast(mode === 'arrows'
+    ? '➡️ Клик на клетку-ИСТОЧНИК, потом на ЦЕЛЬ'
+    : '🔧 Клик по точкам пути питстопа (по порядку)', 3200);
+}
+
+function stopEditor() {
+  editorActive = false;
+  document.getElementById('editor-bar').classList.remove('show');
+  document.getElementById('arrows-layer').innerHTML = '';
+  document.getElementById('debug-overlay').innerHTML = '';
+}
+
+// Индекс ближайшей клетки ROUTE к точке клика
+function nearestCell(lPct, tPct) {
+  let best = 0, bd = 1e9;
+  ROUTE.forEach((pt, i) => {
+    const d = Math.hypot(pt[0] - lPct, pt[1] - tPct);
+    if (d < bd) { bd = d; best = i; }
+  });
+  return best;
+}
+
+function editorClick(event) {
+  const img = document.getElementById('field-img');
+  const ir = imageContentRect(img);
+  const lPct = (event.clientX - ir.left) / ir.width  * 100;
+  const tPct = (event.clientY - ir.top)  / ir.height * 100;
+  if (lPct < 0 || lPct > 100 || tPct < 0 || tPct > 100) return;
+
+  if (editorMode === 'arrows') {
+    const idx = nearestCell(lPct, tPct);
+    if (editorPickFrom === null) {
+      editorPickFrom = idx;
+    } else {
+      if (idx !== editorPickFrom) editorArrows.push([editorPickFrom, idx]);
+      editorPickFrom = null;
+    }
+  } else { // pit — добавляем точку траектории
+    editorPit.push([Math.round(lPct * 10) / 10, Math.round(tPct * 10) / 10]);
+  }
+  updateEditorBar();
+  renderEditor();
+}
+
+function updateEditorBar() {
+  const c = document.getElementById('editor-count');
+  if (editorMode === 'arrows') {
+    c.textContent = `Стрелок: ${editorArrows.length}` + (editorPickFrom !== null ? ` (из ${editorPickFrom + 1} → ?)` : '');
+  } else {
+    c.textContent = `Точек питстопа: ${editorPit.length}`;
+  }
+}
+
+function renderEditor() {
+  const svg = document.getElementById('arrows-layer');
+  const ov  = document.getElementById('debug-overlay');
+  const img = document.getElementById('field-img');
+  const wrap = document.getElementById('field-wrap');
+  const ir = imageContentRect(img);
+  const wr = wrap.getBoundingClientRect();
+  if (!ir.width) return;
+  const X = p => (ir.left - wr.left) + (p / 100) * ir.width;
+  const Y = p => (ir.top  - wr.top)  + (p / 100) * ir.height;
+  svg.innerHTML = ''; ov.innerHTML = '';
+
+  // defs со стрелкой
+  svg.insertAdjacentHTML('beforeend',
+    '<defs><marker id="ah" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">' +
+    '<path d="M0,0 L6,3 L0,6 Z" fill="#ffd24a"/></marker></defs>');
+
+  // Стрелки источник→цель
+  editorArrows.forEach(([f, to]) => {
+    const x1 = X(ROUTE[f][0]), y1 = Y(ROUTE[f][1]);
+    const x2 = X(ROUTE[to][0]), y2 = Y(ROUTE[to][1]);
+    svg.insertAdjacentHTML('beforeend',
+      `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#ffd24a" stroke-width="3" marker-end="url(#ah)" opacity="0.9"/>`);
+  });
+
+  // Путь питстопа — линия + точки
+  if (editorPit.length) {
+    const pts = editorPit.map(([l, t]) => `${X(l)},${Y(t)}`).join(' ');
+    svg.insertAdjacentHTML('beforeend',
+      `<polyline points="${pts}" fill="none" stroke="#8fe2f5" stroke-width="3" stroke-dasharray="6 4"/>`);
+    editorPit.forEach(([l, t], i) => {
+      const dot = document.createElement('div');
+      dot.className = 'debug-dot placed';
+      dot.textContent = i + 1;
+      dot.style.left = X(l) + 'px'; dot.style.top = Y(t) + 'px';
+      ov.appendChild(dot);
+    });
+  }
+
+  // Подсветка выбранного источника
+  document.querySelectorAll('.cell-num.editor-pick').forEach(e => e.classList.remove('editor-pick'));
+  if (editorPickFrom !== null) {
+    const nums = document.querySelectorAll('#cells-layer .cell-num');
+    if (nums[editorPickFrom]) nums[editorPickFrom].classList.add('editor-pick');
+  }
+}
+
+function editorUndo(e) {
+  e.stopPropagation();
+  if (editorMode === 'arrows') { editorPickFrom = null; editorArrows.pop(); }
+  else editorPit.pop();
+  updateEditorBar(); renderEditor();
+}
+
+function editorReset(e) {
+  e.stopPropagation();
+  if (editorMode === 'arrows') { editorArrows = []; editorPickFrom = null; }
+  else editorPit = [];
+  updateEditorBar(); renderEditor();
+}
+
+function editorDone(e) {
+  e.stopPropagation();
+  let txt = '';
+  if (editorMode === 'arrows') {
+    const lines = editorArrows.map(([f, to]) => `  ${f}: { type: 'fwd', to: ${to} },`);
+    txt = 'const SPECIAL = {\n' + lines.join('\n') + '\n};';
+  } else {
+    const rows = [];
+    for (let i = 0; i < editorPit.length; i += 6) {
+      rows.push('  ' + editorPit.slice(i, i + 6).map(([l, t]) => `[${l},${t}]`).join(','));
+    }
+    txt = 'const PIT_ROUTE = [\n' + rows.join(',\n') + '\n];';
+  }
+  stopEditor();
+  document.getElementById('calib-route-text').value = txt;
+  document.getElementById('overlay-calib-copy').style.display = 'flex';
+}
+
+// ═══════════════════════════════════════════
+// УТИЛИТЫ
+// ═══════════════════════════════════════════
+function currentPlayer() { return players[currentPlayerIdx]; }
+
+// Имена/ники вставляются в innerHTML (скорборд, табло хода, итоги, судья).
+// Имя соперника приходит по сети и не доверенное — убираем угловые скобки,
+// чтобы нельзя было внедрить теги/скрипт. Обрезаем до 12 символов.
+// Имена/ники — только английские буквы, цифры, пробел и -_ (без кириллицы, эмодзи, тегов).
+// Так модерация ведётся по одному английскому словарю, а ник остаётся читаемым.
+function sanitizeName(s) {
+  return String(s == null ? '' : s).replace(/[^A-Za-z0-9 _-]/g, '').replace(/\s+/g, ' ').trim().slice(0, 12);
+}
+// Живой фильтр поля ввода: убирает недопустимые символы прямо при наборе.
+function filterNickInput(el) {
+  if (!el) return;
+  const v = el.value.replace(/[^A-Za-z0-9 _-]/g, '').slice(0, 12);
+  if (v !== el.value) el.value = v;
+}
+
+// ═══════════════════════════════════════════
+// СОХРАНЕНИЕ / ПРОДОЛЖЕНИЕ (локальная партия)
+// ═══════════════════════════════════════════
+const SAVE_KEY = 'vr_savegame';
+
+function saveGame() {
+  if (online.active || gameOver || players.length < 2) return;
+  try {
+    const data = {
+      players: players.map(p => ({
+        id: p.id, score: p.score, pit: (p.pit ?? null), place: (p.place ?? null), isBot: !!p.isBot,
+        botDifficulty: p.botDifficulty || 'normal',
+        cards: (p.specialCards || []).map(c => c.type),
+        name: p.name, color: p.color, img: p.img   // имя и выбранная машинка/цвет
+      })),
+      cur: currentPlayerIdx, tus: turnsUntilSpecial, ts: Date.now()
+    };
+    localStorage.setItem(SAVE_KEY, JSON.stringify(data));
+  } catch (e) {}
+}
+
+function loadSave() { try { return JSON.parse(localStorage.getItem(SAVE_KEY)); } catch (e) { return null; } }
+function clearSave() { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} }
+function hasSave() { const s = loadSave(); return !!(s && s.players && s.players.length >= 2); }
+
+// ── Сохранение онлайн-партии (переживает перезапуск приложения, как ник) ──
+const ONLINE_KEY = 'vr_online';
+function saveOnlineSession() {
+  if (!(online.active && online.started) || gameOver || players.length < 2) return;
+  try {
+    const data = {
+      code: online.code, host: !!online.host, myIdx: online.myIdx,
+      myName: online.myName, oppName: online.oppName,
+      players: players.map(p => ({ id: p.id, score: p.score, pit: (p.pit ?? null), cards: (p.specialCards || []).map(c => c.type) })),
+      cur: currentPlayerIdx, tus: turnsUntilSpecial, ts: Date.now()
+    };
+    localStorage.setItem(ONLINE_KEY, JSON.stringify(data));
+  } catch (e) {}
+}
+function loadOnlineSession() { try { return JSON.parse(localStorage.getItem(ONLINE_KEY)); } catch (e) { return null; } }
+function clearOnlineSession() { try { localStorage.removeItem(ONLINE_KEY); } catch (e) {} }
+function hasOnlineSession() { const s = loadOnlineSession(); return !!(s && s.code && s.players && s.players.length >= 2); }
+
+// Одна кнопка «Продолжить» в меню. Онлайн-сессия имеет приоритет над локальной
+// (по просьбе — онлайн встаёт ВМЕСТО «Продолжить партию», когда она сохранена).
+function updateContinueButton() {
+  const btn = document.getElementById('menu-continue-btn');
+  if (!btn) return;
+  if (hasOnlineSession()) {
+    btn.style.display = 'block';
+    btn.textContent = t('continueOnline');
+    btn.onclick = continueOnline;
+  } else if (hasSave()) {
+    btn.style.display = 'block';
+    btn.textContent = t('continueGame');
+    btn.onclick = continueGame;
+  } else {
+    btn.style.display = 'none';
+    btn.onclick = null;
+  }
+}
+
+// Продолжить онлайн-партию из сохранёнки: восстанавливаем доску из памяти и
+// переподключаемся к комнате (resume) — хост/гость досинхронизируются.
+function continueOnline() {
+  const s = loadOnlineSession();
+  if (!s) { updateContinueButton(); return; }
+  if (!ensureClient()) { showToast(t('reconnectFail')); return; }
+  online.active = true; online.started = true; online.host = !!s.host;
+  online.myIdx = s.myIdx || 0; online.myName = sanitizeName(s.myName); online.oppName = sanitizeName(s.oppName);
+  online.code = s.code; online.linked = false;
+  gameOver = false;
+  resetTurnState();              // не тащим зависший кубик/слово из прошлой сессии
+  players = s.players.map(sp => ({
+    ...PLAYERS_CONFIG[sp.id], name: colorName(sp.id), isBot: false,
+    score: sp.score, pit: (sp.pit ?? null), place: null,
+    specialCards: (sp.cards || []).map(tp => ({ ...SPECIAL_DEF[tp] })).filter(c => c.type)
+  }));
+  currentPlayerIdx = Math.min(s.cur || 0, players.length - 1);
+  turnsUntilSpecial = (s.tus != null) ? s.tus : rollSpecialGap();
+  taskFinished = false;          // resetTurnState поставил true — разрешаем новый ход
+  buildDeck();
+  applyOnlineNames();
+  renderScoreboard(); updateTurnLabel(); renderSpecialCards();
+  showScreen('screen-game');     // нарисует поле и расставит фишки
+  updateOnlineTurnUI();          // кнопка хода — после показа экрана
+  showToast(t('reconnecting'));
+  connectRoom(online.code, true); // resume — переподключение и досинхронизация
+}
+
+function continueGame() {
+  const s = loadSave();
+  if (!s) { showToast(t('noSave')); updateContinueButton(); return; }
+  online.active = false;
+  // Белый список картинок-машинок — чтобы из сейва нельзя было подсунуть произвольный src.
+  const IMG_OK = new Set(PLAYERS_CONFIG.map(p => p.img));
+  players = s.players.map(sp => {
+    const base = PLAYERS_CONFIG[sp.id] || PLAYERS_CONFIG[0];
+    // Валидируем восстановленные цвет/картинку (защита от DOM-инъекции из localStorage).
+    const color = (typeof sp.color === 'string' && /^#[0-9a-fA-F]{3,8}$/.test(sp.color)) ? sp.color : base.color;
+    const img = (typeof sp.img === 'string' && IMG_OK.has(sp.img)) ? sp.img : base.img;
+    return {
+      ...base,
+      name: sanitizeName(sp.name) || colorName(sp.id),   // вернуть своё имя
+      color, img,                                        // вернуть выбранную машинку/цвет (проверено)
+      score: sp.score, pit: (sp.pit ?? null), place: (Number.isFinite(sp.place) ? sp.place : null),
+      isBot: sp.isBot, botDifficulty: sp.botDifficulty,
+      specialCards: (sp.cards || []).map(tp => ({ ...SPECIAL_DEF[tp] })).filter(c => c.type)
+    };
+  });
+  gameOver = false;
+  currentPlayerIdx = Math.min(s.cur || 0, players.length - 1);
+  // Если сейв указывает на финишировавшего — передаём ход следующему в гонке.
+  let hops = 0;
+  while (players[currentPlayerIdx].place != null && ++hops <= players.length)
+    currentPlayerIdx = (currentPlayerIdx + 1) % players.length;
+  turnsUntilSpecial = Number.isFinite(Number(s.tus)) ? Math.max(0, Math.round(Number(s.tus))) : rollSpecialGap();
+  buildDeck();
+  renderScoreboard(); updateTurnLabel(); renderSpecialCards();
+  document.getElementById('btn-play-turn').disabled = false;
+  showScreen('screen-game');  // showScreen сам вызовет drawBoard
+  maybeAutoStartBot();        // если продолжаем на ходе робота — начнёт сам
+}
+
+function showScreen(id) {
+  if (id === 'screen-setup') renderSetup();
+  if (id === 'screen-menu') updateContinueButton();
+  const prev = document.querySelector('.screen.active');
+  if (prev && prev.id !== id) {
+    prev.classList.add('leaving');
+    prev.classList.remove('active');
+    setTimeout(() => prev.classList.remove('leaving'), 220);
+  }
+  const next = document.getElementById(id);
+  next.classList.add('active');
+  activeScreen = id;
+
+  // Меню стало видимым — принудительно перезапускаем CSS-анимации машинок.
+  // WebKit/iOS не стартует бесконечную анимацию у элемента, который был display:none,
+  // до перерисовки — из-за этого машинки «ждали касания». Сброс animation + рефлоу
+  // даёт свежий старт, и они едут сразу.
+  if (id === 'screen-menu') {
+    requestAnimationFrame(() => {
+      document.querySelectorAll('#screen-menu .menu-car').forEach(el => {
+        el.style.animation = 'none';
+        void el.offsetWidth;     // форс-рефлоу
+        el.style.animation = '';
+      });
+    });
+  }
+
+  // Экран игры стал видимым — перерисовать поле (ждёт готовности размеров внутри).
+  if (id === 'screen-game' && players.length) {
+    drawBoard();
+    // Появление идёт с анимацией fadeIn (scale 0.97→1): при синхронном вызове выше
+    // картинка ещё уменьшена, и слои считаются по искажённому размеру. Пересчитываем
+    // после завершения анимации — иначе поле «обновляется только после первого хода».
+    next.addEventListener('animationend', function onAnim(e) {
+      if (e.animationName !== 'fadeIn') return;
+      next.removeEventListener('animationend', onAnim);
+      drawBoard();
+    });
+    // Подстраховка на случай, если animationend не сработает.
+    setTimeout(() => { if (activeScreen === 'screen-game') drawBoard(); }, 300);
+  }
+}
+
+function showToast(msg, duration = 2200) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  clearTimeout(t._timer);
+  t.className = '';
+  void t.offsetHeight;
+  t.className = 'show';
+  t._timer = setTimeout(() => { t.className = 'hide'; }, duration);
+}
+
+function spawnScoreFloat(playerId, text, color) {
+  const el = document.getElementById(`token-${playerId}`);
+  if (!el) return;
+  const layer = document.getElementById('tokens-layer');
+  const f = document.createElement('div');
+  f.className = 'score-float';
+  f.style.color = color;
+  f.style.left = el.style.left;
+  f.style.top  = el.style.top;
+  f.textContent = text;
+  layer.appendChild(f);
+  setTimeout(() => f.remove(), 1000);
+}
+
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+window.addEventListener('resize', () => {
+  syncLayers();
+  if (players.length > 0) players.forEach(p => positionToken(p, true));
+  renderCells();
+  if (calibActive) renderCalibDots();
+  if (editorActive) renderEditor();
+});
+
+// ResizeObserver на поле: надёжно ловит момент, когда #field-wrap получает размер
+// (при показе экрана игры он переходит из скрытого 0 в реальный) — и сразу рисует.
+(function () {
+  const fw  = document.getElementById('field-wrap');
+  const img = document.getElementById('field-img');
+  // Перерисовка при готовности картинки (в т.ч. если она уже в кэше).
+  if (img) {
+    const onReady = () => { if (activeScreen === 'screen-game') drawBoard(); };
+    if (img.complete && img.naturalWidth) onReady();
+    img.addEventListener('load', onReady);
+  }
+  if (!fw || !window.ResizeObserver) return;
+  let lastW = 0;
+  new ResizeObserver(() => {
+    const r = fw.getBoundingClientRect();
+    if (r.width === 0 || r.width === lastW) return;
+    lastW = r.width;
+    syncLayers();
+    if (activeScreen === 'screen-game') {
+      renderCells();
+      if (players.length) players.forEach(p => positionToken(p, true));
+    }
+  }).observe(fw);
+})();
+
+// ── iPad: экранная клавиатура не перекрывает поля ввода; запрет жестов зума ──
+(function () {
+  if (!window.matchMedia || !matchMedia('(pointer: coarse)').matches) return;
+  ['gesturestart', 'gesturechange', 'gestureend'].forEach(ev =>
+    document.addEventListener(ev, e => e.preventDefault(), { passive: false }));
+  // двойной тап-зум отключён через touch-action: manipulation (touchend не гасим: быстрые тапы по буквам должны проходить)
+  // long-press меню
+  document.addEventListener('contextmenu', e => {
+    if (!(e.target.closest && e.target.closest('input, textarea'))) e.preventDefault();
+  });
+  const vv = window.visualViewport;
+  const isField = el => el && /^(INPUT|TEXTAREA)$/.test(el.tagName);
+  function adjust() {
+    const f = document.activeElement;
+    const kb = vv ? (window.innerHeight - vv.height > 120) : isField(f);
+    document.body.classList.toggle('kb-open', !!kb && isField(f));
+    if (kb && isField(f)) setTimeout(() => { try { f.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) {} }, 60);
+    else window.scrollTo(0, 0);
+  }
+  if (vv) { vv.addEventListener('resize', adjust); vv.addEventListener('scroll', () => { if (!isField(document.activeElement)) window.scrollTo(0, 0); }); }
+  document.addEventListener('focusin', e => { if (isField(e.target)) setTimeout(adjust, 300); });
+  document.addEventListener('focusout', () => setTimeout(adjust, 100));
+  // звук по первому касанию (pointerdown надёжнее touchstart в WKWebView)
+  window.addEventListener('pointerdown', () => SFX.unlock(), { once: true, passive: true });
+})();
+
+init();
+</script>
+</body>
+</html>

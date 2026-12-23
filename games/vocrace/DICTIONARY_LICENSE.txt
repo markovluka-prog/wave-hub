@@ -1,0 +1,54 @@
+Vocabulary Race — лицензии словарей / dictionary licenses
+=========================================================
+
+Автор игры: Марков Лука Александрович / Game author: Luka Markov
+
+--- Русский словарь (dictionary.txt) ---
+
+Основан на данных OpenCorpora, полученных через пакет
+pymorphy3-dicts-ru 2.4.417150.4580142.
+
+Словарь изменён: отфильтрованы существительные, имена собственные,
+аббревиатуры, разговорные/жаргонные пометы и стоп-слова.
+
+Данные словаря распространяются по лицензии
+Creative Commons Attribution-ShareAlike 3.0 Unported (CC BY-SA 3.0):
+https://creativecommons.org/licenses/by-sa/3.0/
+
+Файл dictionary.txt и любые производные от него файлы распространяются
+на тех же условиях (CC BY-SA 3.0 или совместимая лицензия), с указанием
+источника и внесённых изменений, без дополнительных ограничений.
+
+Источники:
+- pymorphy3-dicts-ru (PyPI)
+- репозиторий pymorphy3-dicts
+- OpenCorpora (http://opencorpora.org/)
+
+EN: The Russian dictionary (dictionary.txt) is based on OpenCorpora data
+obtained via pymorphy3-dicts-ru 2.4.417150.4580142. Modified by filtering
+nouns, proper names, abbreviations, colloquial/slang tags and stop-words.
+Distributed under CC BY-SA 3.0. dictionary.txt and its derivatives are
+provided under the same terms.
+
+--- Английский словарь (dictionary_en.txt) ---
+
+Основан на данных Princeton WordNet 3.0, полученных через NLTK,
+отфильтрован по длине 2–9 букв.
+
+WordNet® — зарегистрированное торговое наименование.
+© Принстонский университет (Princeton University).
+Используется по лицензии WordNet:
+https://wordnet.princeton.edu/license-and-commercial-use
+Игра не аффилирована с Принстонским университетом и не одобрена им.
+
+EN: The English dictionary (dictionary_en.txt) is derived from Princeton
+WordNet 3.0 via NLTK, filtered to 2–9 letters.
+WordNet® is a registered tradename. Copyright © Princeton University.
+Used under the WordNet License:
+https://wordnet.princeton.edu/license-and-commercial-use
+This game is not affiliated with or endorsed by Princeton University.
+
+Примечание: код игры, графика и игровая механика не подпадают под
+CC BY-SA автоматически — словарь распространяется как отдельный data asset.
+Note: the game code, graphics and mechanics are NOT automatically CC BY-SA —
+the dictionary is distributed as a separate data asset.

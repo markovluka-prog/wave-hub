@@ -35,35 +35,39 @@ const bb=document.getElementById('bubbles');
 for(let i=0;i<12;i++){const d=document.createElement('div'),s=30+Math.random()*70;d.className='b';
  d.style.cssText=`width:${s}px;height:${s}px;left:${Math.random()*100}%;animation-duration:${14+Math.random()*16}s;animation-delay:-${Math.random()*25}s`;bb.appendChild(d)}
 
-// IndexedDB
-const db=new Promise((ok,no)=>{const r=indexedDB.open('hub',1);
- r.onupgradeneeded=()=>r.result.createObjectStore('games',{keyPath:'id'});
- r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
-const tx=async(m,f)=>{const d=await db;return new Promise((ok,no)=>{const q=f(d.transaction('games',m).objectStore('games'));q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)})};
-const getG=id=>tx('readonly',s=>s.get(id)),putG=g=>tx('readwrite',s=>s.put(g)),allG=()=>tx('readonly',s=>s.getAll());
-
+// Игры лежат в Cache Storage (games-<id>), отдаёт их Service Worker; версии — в localStorage
+const ver=()=>JSON.parse(localStorage.vers||'{}');
 let list=[],local={};
 async function load(){
  try{list=await (await fetch('games.json?t='+Date.now())).json();localStorage.list=JSON.stringify(list)}
  catch{list=JSON.parse(localStorage.list||'[]')}
- local={};(await allG()).forEach(g=>local[g.id]=g);render()}
-function state(g){const l=local[g.id];return !l?'Скачать':l.version<g.version?'Обновить':'Играть'}
+ local=ver();render()}
+function state(g){const l=local[g.id];return !l?'Скачать':l<g.version?'Обновить':'Играть'}
+async function download(g,b){
+ const c=await caches.open('game-'+g.id+'-tmp'),n=g.files.length;let i=0;
+ await c.keys().then(k=>Promise.all(k.map(x=>c.delete(x))));
+ const q=[...g.files];
+ await Promise.all(Array.from({length:6},async()=>{while(q.length){const f=q.shift();
+  const r=await fetch(g.dir+f,{cache:'reload'});if(!r.ok)throw 0;await c.put(g.dir+f,r);b.textContent=Math.round(++i/n*100)+'%'}}));
+ // атомарная замена: переносим в основной кэш
+ await caches.delete('game-'+g.id);const m=await caches.open('game-'+g.id);
+ for(const k of await c.keys())await m.put(k,await c.match(k));
+ await caches.delete('game-'+g.id+'-tmp');
+ const v=ver();v[g.id]=g.version;localStorage.vers=JSON.stringify(v);local=v}
 function render(){
  grid.innerHTML='';
  for(const g of list){const st=state(g),c=document.createElement('div');c.className='card';
-  c.innerHTML=`<h2></h2><small>v${local[g.id]?local[g.id].version:'—'}${st==='Обновить'?' → v'+g.version:''}</small><button></button>`;
+  c.innerHTML=`<h2></h2><small>v${local[g.id]||'—'}${st==='Обновить'?' → v'+g.version:''}</small><button></button>`;
   c.querySelector('h2').textContent=g.name;const b=c.querySelector('button');b.textContent=st;
   b.onclick=async()=>{
-   if(st==='Играть')return play(g.id);
-   b.textContent='…';
-   try{const html=await (await fetch(g.file+'?v='+g.version)).text();
-    await putG({id:g.id,version:g.version,html});local[g.id]={id:g.id,version:g.version,html};
-    if(st==='Скачать'){render();play(g.id)}else render()}
+   if(st==='Играть')return play(g);
+   b.textContent='0%';
+   try{await download(g,b);render();if(st==='Скачать')play(g)}
    catch{b.textContent='Нет сети'}};
   grid.appendChild(c)}
  if(!list.length)grid.textContent='Игр пока нет'}
-async function play(id){const g=local[id]||await getG(id);frame.srcdoc=g.html;document.body.classList.add('playing')}
-exit.onclick=()=>{frame.srcdoc='';document.body.classList.remove('playing')};
+function play(g){frame.src=g.dir+g.entry;document.body.classList.add('playing')}
+exit.onclick=()=>{frame.src='about:blank';document.body.classList.remove('playing')};
 load();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 </script></body></html>
