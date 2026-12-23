@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon.svg">
+<title>Мой хаб</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#050A18;color:#fff;font:16px -apple-system,sans-serif;min-height:100vh;overflow-x:hidden}
+header{position:relative;z-index:2;display:flex;justify-content:space-between;align-items:center;padding:20px 28px}
+h1{margin:0;font-size:28px}
+#grid{position:relative;z-index:2;display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:20px;padding:0 28px 40px}
+.card{background:#12378F;border-radius:20px;padding:24px;display:flex;flex-direction:column;gap:14px;align-items:center;min-height:160px;justify-content:space-between}
+.card h2{margin:0;font-size:22px}
+.card small{opacity:.7}
+button{background:#5CC8FF;color:#050A18;border:0;border-radius:999px;padding:12px 28px;font-size:16px;font-weight:700;cursor:pointer;transition:transform .15s}
+button:active{transform:scale(1.18)}
+#acc{opacity:.6;cursor:default}
+#bubbles{position:fixed;inset:0;z-index:1;pointer-events:none}
+.b{position:absolute;bottom:-80px;border-radius:50%;background:radial-gradient(circle at 30% 30%,rgba(255,255,255,.7),rgba(92,200,255,.18) 40%,rgba(92,200,255,.08));border:1px solid rgba(92,200,255,.3);animation:up linear infinite;will-change:transform}
+@keyframes up{to{transform:translateY(-120vh)}}
+body.playing #bubbles{display:none}
+#player{display:none;position:fixed;inset:0;z-index:5;background:#000}
+body.playing #player{display:block}
+#player iframe{width:100%;height:100%;border:0}
+#exit{position:absolute;top:calc(env(safe-area-inset-top) + 10px);left:10px;z-index:6;padding:8px 16px;opacity:.8}
+</style></head><body>
+<div id="bubbles"></div>
+<header><h1>Мой хаб</h1><button id="acc" title="Скоро">Аккаунт</button></header>
+<div id="grid"></div>
+<div id="player"><button id="exit">← Хаб</button><iframe id="frame" allow="fullscreen"></iframe></div>
+<script>
+// bubbles
+const bb=document.getElementById('bubbles');
+for(let i=0;i<12;i++){const d=document.createElement('div'),s=30+Math.random()*70;d.className='b';
+ d.style.cssText=`width:${s}px;height:${s}px;left:${Math.random()*100}%;animation-duration:${14+Math.random()*16}s;animation-delay:-${Math.random()*25}s`;bb.appendChild(d)}
+
+// IndexedDB
+const db=new Promise((ok,no)=>{const r=indexedDB.open('hub',1);
+ r.onupgradeneeded=()=>r.result.createObjectStore('games',{keyPath:'id'});
+ r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+const tx=async(m,f)=>{const d=await db;return new Promise((ok,no)=>{const q=f(d.transaction('games',m).objectStore('games'));q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)})};
+const getG=id=>tx('readonly',s=>s.get(id)),putG=g=>tx('readwrite',s=>s.put(g)),allG=()=>tx('readonly',s=>s.getAll());
+
+let list=[],local={};
+async function load(){
+ try{list=await (await fetch('games.json?t='+Date.now())).json();localStorage.list=JSON.stringify(list)}
+ catch{list=JSON.parse(localStorage.list||'[]')}
+ local={};(await allG()).forEach(g=>local[g.id]=g);render()}
+function state(g){const l=local[g.id];return !l?'Скачать':l.version<g.version?'Обновить':'Играть'}
+function render(){
+ grid.innerHTML='';
+ for(const g of list){const st=state(g),c=document.createElement('div');c.className='card';
+  c.innerHTML=`<h2></h2><small>v${local[g.id]?local[g.id].version:'—'}${st==='Обновить'?' → v'+g.version:''}</small><button></button>`;
+  c.querySelector('h2').textContent=g.name;const b=c.querySelector('button');b.textContent=st;
+  b.onclick=async()=>{
+   if(st==='Играть')return play(g.id);
+   b.textContent='…';
+   try{const html=await (await fetch(g.file+'?v='+g.version)).text();
+    await putG({id:g.id,version:g.version,html});local[g.id]={id:g.id,version:g.version,html};
+    if(st==='Скачать'){render();play(g.id)}else render()}
+   catch{b.textContent='Нет сети'}};
+  grid.appendChild(c)}
+ if(!list.length)grid.textContent='Игр пока нет'}
+async function play(id){const g=local[id]||await getG(id);frame.srcdoc=g.html;document.body.classList.add('playing')}
+exit.onclick=()=>{frame.srcdoc='';document.body.classList.remove('playing')};
+load();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+</script></body></html>
