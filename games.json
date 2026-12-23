@@ -11,7 +11,8 @@
    "dict.js",
    "i18n.js",
    "index.html"
-  ]
+  ],
+  "emoji": "🧩"
  },
  {
   "id": "tanks",
@@ -21,7 +22,8 @@
   "entry": "index.html",
   "files": [
    "index.html"
-  ]
+  ],
+  "emoji": "🪖"
  },
  {
   "id": "rocket",
@@ -53,7 +55,8 @@
    "img/turret.png",
    "index.html",
    "touch.js"
-  ]
+  ],
+  "emoji": "🚀"
  },
  {
   "id": "vocrace",
@@ -76,7 +79,8 @@
    "lib/profanity.js",
    "lib/supabase.js",
    "lib/three.min.js"
-  ]
+  ],
+  "emoji": "🔤"
  },
  {
   "id": "swordplay",
@@ -186,6 +190,7 @@
    "assets/mesh.vertexData.functions-BYooUupK.js",
    "assets/tgaTextureLoader-UIjrS36c.js",
    "index.html"
-  ]
+  ],
+  "emoji": "⚔️"
  }
 ]

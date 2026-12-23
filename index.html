@@ -2,34 +2,40 @@
 <html lang="ru"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon.svg">
+<link rel="manifest" href="manifest.json"><link rel="icon" href="icon.svg"><link rel="apple-touch-icon" href="icon-180.png">
 <title>Мой хаб</title>
 <style>
-*{box-sizing:border-box}
-body{margin:0;background:#050A18;color:#fff;font:16px -apple-system,sans-serif;min-height:100vh;overflow-x:hidden}
-header{position:relative;z-index:2;display:flex;justify-content:space-between;align-items:center;padding:20px 28px}
-h1{margin:0;font-size:28px}
-#grid{position:relative;z-index:2;display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:20px;padding:0 28px 40px}
-.card{background:#12378F;border-radius:20px;padding:24px;display:flex;flex-direction:column;gap:14px;align-items:center;min-height:160px;justify-content:space-between}
-.card h2{margin:0;font-size:22px}
-.card small{opacity:.7}
-button{background:#5CC8FF;color:#050A18;border:0;border-radius:999px;padding:12px 28px;font-size:16px;font-weight:700;cursor:pointer;transition:transform .15s}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;color:#fff;font:16px -apple-system,BlinkMacSystemFont,sans-serif;min-height:100vh;overflow-x:hidden;
+ background:radial-gradient(ellipse at 20% 0,#12378F55,transparent 55%),radial-gradient(ellipse at 90% 100%,#5CC8FF22,transparent 50%),#050A18;background-attachment:fixed}
+header{position:relative;z-index:2;display:flex;justify-content:space-between;align-items:center;padding:calc(env(safe-area-inset-top) + 18px) 28px 12px}
+.logo{display:flex;align-items:center;gap:14px}.logo img{width:52px;height:52px;border-radius:14px;box-shadow:0 0 24px #5CC8FF66}
+h1{margin:0;font-size:30px;letter-spacing:.5px;background:linear-gradient(90deg,#fff,#5CC8FF);-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{font-size:13px;opacity:.6;margin-top:2px}
+#grid{position:relative;z-index:2;display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:22px;padding:18px 28px 48px}
+.card{position:relative;background:linear-gradient(160deg,#1a4cb8,#12378F 45%,#0a2063);border:1px solid #5CC8FF40;border-radius:26px;padding:26px 20px 22px;display:flex;flex-direction:column;gap:12px;align-items:center;text-align:center;box-shadow:0 10px 30px #00000066,inset 0 1px 0 #ffffff30;overflow:hidden}
+.card::before{content:"";position:absolute;top:-40px;left:-30px;width:140px;height:140px;border-radius:50%;background:radial-gradient(circle,#ffffff2a,transparent 70%)}
+.ico{width:76px;height:76px;border-radius:50%;display:grid;place-items:center;font-size:38px;background:radial-gradient(circle at 30% 28%,#ffffffcc,#5CC8FF66 40%,#5CC8FF22);border:1px solid #5CC8FF88;box-shadow:0 0 22px #5CC8FF55}
+.card h2{margin:0;font-size:21px}
+.card small{opacity:.65;min-height:1.2em}
+button{background:linear-gradient(180deg,#8fdcff,#5CC8FF);color:#050A18;border:0;border-radius:999px;padding:12px 30px;font-size:16px;font-weight:700;cursor:pointer;transition:transform .15s;box-shadow:0 4px 14px #5CC8FF55,inset 0 1px 0 #fff9;min-width:130px}
 button:active{transform:scale(1.18)}
-dialog{background:#12378F;color:#fff;border:0;border-radius:20px;padding:24px;width:min(340px,90vw)}
+#acc{min-width:0;padding:10px 20px;background:#ffffff18;color:#fff;box-shadow:inset 0 0 0 1px #5CC8FF66}
+dialog{background:#0c2766;color:#fff;border:1px solid #5CC8FF55;border-radius:22px;padding:24px;width:min(340px,90vw)}
 dialog::backdrop{background:rgba(0,0,0,.6)}
 dialog input{display:block;width:100%;margin:8px 0;padding:12px;border-radius:12px;border:0;font-size:16px}
-dialog .row{display:flex;gap:8px;margin-top:10px}#msg{min-height:1.2em;font-size:14px;opacity:.85}
+dialog .row{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}dialog button{min-width:0;padding:10px 16px}#msg{min-height:1.2em;font-size:14px;opacity:.85}
 #bubbles{position:fixed;inset:0;z-index:1;pointer-events:none}
-.b{position:absolute;bottom:-80px;border-radius:50%;background:radial-gradient(circle at 30% 30%,rgba(255,255,255,.7),rgba(92,200,255,.18) 40%,rgba(92,200,255,.08));border:1px solid rgba(92,200,255,.3);animation:up linear infinite;will-change:transform}
-@keyframes up{to{transform:translateY(-120vh)}}
+.b{position:absolute;bottom:-120px;border-radius:50%;background:radial-gradient(circle at 30% 28%,rgba(255,255,255,.75),rgba(92,200,255,.2) 38%,rgba(92,200,255,.06) 70%);border:1px solid rgba(143,220,255,.35);box-shadow:inset -6px -8px 18px rgba(92,200,255,.18);animation:up linear infinite;will-change:transform}
+@keyframes up{to{transform:translateY(-130vh)}}
 body.playing #bubbles{display:none}
 #player{display:none;position:fixed;inset:0;z-index:5;background:#000}
 body.playing #player{display:block}
 #player iframe{width:100%;height:100%;border:0}
-#exit{position:absolute;top:calc(env(safe-area-inset-top) + 10px);left:10px;z-index:6;padding:8px 16px;opacity:.8}
+#exit{position:absolute;top:calc(env(safe-area-inset-top) + 10px);left:10px;z-index:6;padding:8px 16px;min-width:0;opacity:.85}
 </style></head><body>
 <div id="bubbles"></div>
-<header><h1>Мой хаб</h1><button id="acc">Аккаунт</button></header>
+<header><div class="logo"><img src="icon.svg" alt=""><div><h1>Мой хаб</h1><div class="sub">Wave Studio · игры</div></div></div><button id="acc">Аккаунт</button></header>
 <div id="grid"></div>
 <dialog id="dlg"><h2 style="margin-top:0" id="dt">Аккаунт</h2><p id="who"></p>
 <form id="af"><input id="em" type="email" placeholder="Email" autocomplete="email"><input id="pw" type="password" placeholder="Пароль (от 6 символов)" autocomplete="current-password"></form>
@@ -39,7 +45,7 @@ body.playing #player{display:block}
 <script>
 // bubbles
 const bb=document.getElementById('bubbles');
-for(let i=0;i<12;i++){const d=document.createElement('div'),s=30+Math.random()*70;d.className='b';
+for(let i=0;i<14;i++){const d=document.createElement('div'),s=30+Math.random()*90;d.className='b';
  d.style.cssText=`width:${s}px;height:${s}px;left:${Math.random()*100}%;animation-duration:${14+Math.random()*16}s;animation-delay:-${Math.random()*25}s`;bb.appendChild(d)}
 
 // Игры лежат в Cache Storage (games-<id>), отдаёт их Service Worker; версии — в localStorage
@@ -64,8 +70,8 @@ async function download(g,b){
 function render(){
  grid.innerHTML='';
  for(const g of list){const st=state(g),c=document.createElement('div');c.className='card';
-  c.innerHTML=`<h2></h2><small>v${local[g.id]||'—'}${st==='Обновить'?' → v'+g.version:''}</small><button></button>`;
-  c.querySelector('h2').textContent=g.name;const b=c.querySelector('button');b.textContent=st;
+  c.innerHTML=`<div class="ico"></div><h2></h2><small>v${local[g.id]||'—'}${st==='Обновить'?' → v'+g.version:''}</small><button></button>`;
+  c.querySelector('h2').textContent=g.name;c.querySelector('.ico').textContent=g.emoji||'🎮';const b=c.querySelector('button');b.textContent=st;
   b.onclick=async()=>{
    if(st==='Играть')return play(g);
    b.textContent='0%';
